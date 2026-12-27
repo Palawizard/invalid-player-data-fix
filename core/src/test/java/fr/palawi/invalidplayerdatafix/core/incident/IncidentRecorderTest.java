@@ -65,7 +65,8 @@ class IncidentRecorderTest {
     void aDroppedPartKeepsTheDataVersionItWasReadAt(@TempDir Path world) throws Exception {
         Unit item = find(PlayerData.of(Fixtures.read("1.21.1-fabric/S1Bot.dat")).units(), "inv.17");
         UUID player = UUID.fromString("422e1f9b-773c-337f-ba88-76d471030d8a");
-        Path folder = new IncidentStore(world).create(player, LocalDateTime.of(2026, 12, 24, 18, 0));
+        Path folder = new IncidentStore(world.resolve(IncidentStore.FOLDER))
+                .create(player, LocalDateTime.of(2026, 12, 24, 18, 0));
         RescueResult result = RescueResult.dropped(List.of(
                 new RescueResult.SetAside(item, new DroppedException("unknown item"), List.of(), Optional.of(4790))));
 
@@ -92,7 +93,8 @@ class IncidentRecorderTest {
                 find(PlayerData.of(Fixtures.read("1.21.1-fabric/S17Bot.dat")).units(), "inv.103");
         ((NbtCompound) box.payload()).put("padding", padding());
         UUID player = UUID.fromString("422e1f9b-773c-337f-ba88-76d471030d8a");
-        Path folder = new IncidentStore(world).create(player, LocalDateTime.of(2026, 12, 24, 18, 0));
+        Path folder = new IncidentStore(world.resolve(IncidentStore.FOLDER))
+                .create(player, LocalDateTime.of(2026, 12, 24, 18, 0));
 
         Incident incident = IncidentRecorder.record(
                 new IncidentRecorder.Context(

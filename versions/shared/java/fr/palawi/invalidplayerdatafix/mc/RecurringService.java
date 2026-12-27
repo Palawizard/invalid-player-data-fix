@@ -2,7 +2,6 @@ package fr.palawi.invalidplayerdatafix.mc;
 
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
-import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.recurring.RecurringIssues;
 import fr.palawi.invalidplayerdatafix.core.rescue.RescueResult;
@@ -108,7 +107,7 @@ final class RecurringService {
     }
 
     static RecurringIssues issues(Path world) {
-        return new RecurringIssues(new IncidentStore(world).root());
+        return new RecurringIssues(WorldFolder.store(world).root());
     }
 
     private static void tellOperators(GameJoin join, List<RecurringIssues.Issue> issues) {
@@ -142,7 +141,7 @@ final class RecurringService {
         Set<UUID> players = state.concerned.get(world);
         if (players == null) {
             players = new HashSet<>();
-            Path root = new IncidentStore(world).root();
+            Path root = WorldFolder.store(world).root();
             for (UUID player : IncidentFiles.players(root)) {
                 if (Files.isRegularFile(root.resolve(player.toString()).resolve(RecurringIssues.STREAKS))) {
                     players.add(player);

@@ -177,7 +177,7 @@ final class DropService {
             return search.complete();
         }
         RescueResult result = RescueResult.dropped(search.asides());
-        IncidentStore store = new IncidentStore(join.worldDirectory());
+        IncidentStore store = WorldFolder.store(join.worldDirectory());
         Path folder;
         Incident incident;
         try {

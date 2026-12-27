@@ -204,7 +204,7 @@ public final class RestoreJoin {
             return Optional.empty();
         }
 
-        Path backup = new IncidentStore(root.getParent()).create(player, LocalDateTime.now());
+        Path backup = new IncidentStore(root).create(player, LocalDateTime.now());
         List<String> originals = IncidentStore.backup(backup, sourceFiles);
         List<RestoreQueue.Item> applied =
                 merged.applied().stream().map(byKey::get).toList();

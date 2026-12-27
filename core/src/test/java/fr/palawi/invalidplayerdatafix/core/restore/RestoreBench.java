@@ -82,7 +82,8 @@ final class RestoreBench {
                 .filter(u -> u.id().equals(unitId))
                 .findFirst()
                 .orElseThrow();
-        Path folder = new IncidentStore(world).create(PLAYER, LocalDateTime.of(2026, 11, 24, 12, 0, rescues++));
+        Path folder = new IncidentStore(world.resolve(IncidentStore.FOLDER))
+                .create(PLAYER, LocalDateTime.of(2026, 11, 24, 12, 0, rescues++));
         List<String> originals = IncidentStore.backup(folder, List.of(playerFile));
         Exception failure = new IllegalStateException("pdrtest: test failure");
         RescueResult result = new RescueResult(

@@ -9,6 +9,7 @@ import fr.palawi.invalidplayerdatafix.core.incident.IncidentRecorder;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.incident.Outcome;
 import fr.palawi.invalidplayerdatafix.core.incident.Trigger;
+import fr.palawi.invalidplayerdatafix.core.io.FormerName;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtFormatException;
 import fr.palawi.invalidplayerdatafix.core.rescue.RescueFlow;
@@ -61,8 +62,21 @@ public final class RescueService {
             Path fallback) {}
 
     public static void init(LoaderBridge loader) {
+        if (loader.mods().isInstalled(FormerName.MOD_ID)) {
+            LOGGER.error(
+                    "[{}] this mod was called Player Data Rescue before, and that version is still installed; this"
+                            + " one stays off until the old JAR ({}) is removed",
+                    ModInfo.MOD_ID,
+                    FormerName.MOD_ID);
+            return;
+        }
         bridge = loader;
-        RescueConfig.Loaded loaded = RescueConfig.load(loader.configDirectory().resolve(RescueConfig.FILE_NAME));
+        FormerName.Choice file = FormerName.takeOver(
+                loader.configDirectory().resolve(RescueConfig.FILE_NAME),
+                loader.configDirectory().resolve(FormerName.MOD_ID + ".json"));
+        file.moved().ifPresent(moved -> LOGGER.info("[{}] config: {}", ModInfo.MOD_ID, moved));
+        file.problem().ifPresent(problem -> LOGGER.warn("[{}] config: {}", ModInfo.MOD_ID, problem));
+        RescueConfig.Loaded loaded = RescueConfig.load(file.path());
         loaded.warnings().forEach(warning -> LOGGER.warn("[{}] config: {}", ModInfo.MOD_ID, warning));
         config = loaded.config();
     }
@@ -155,7 +169,7 @@ public final class RescueService {
             source.restore();
             return false;
         }
-        IncidentStore store = new IncidentStore(join.worldDirectory());
+        IncidentStore store = WorldFolder.store(join.worldDirectory());
         Path folder = store.create(join.id(), LocalDateTime.now());
         List<String> originals;
         try {
@@ -257,7 +271,7 @@ public final class RescueService {
      */
     private static boolean diagnoseNewPlayer(GameJoin join, Exception failure) throws IOException {
         join.discardHalfPlaced();
-        Path folder = new IncidentStore(join.worldDirectory()).create(join.id(), LocalDateTime.now());
+        Path folder = WorldFolder.store(join.worldDirectory()).create(join.id(), LocalDateTime.now());
         List<Suspect> suspects = Attribution.rank(List.of(), Attribution.frames(failure, bridge.mods()), bridge.mods());
         RescueResult result =
                 new RescueResult(Trigger.T3, Outcome.NOT_DATA_RELATED, List.of(), List.of(), suspects, failure, 0);
@@ -309,7 +323,7 @@ public final class RescueService {
                 return Optional.empty();
             }
             Path old = SourceFiles.old(main);
-            Path folder = new IncidentStore(worldDirectory).create(id, LocalDateTime.now());
+            Path folder = WorldFolder.store(worldDirectory).create(id, LocalDateTime.now());
             List<String> originals = IncidentStore.backup(folder, List.of(main, old));
             boolean oldReadable = SourceFiles.readable(old).isPresent();
             boolean modReadsOld = !gameReadsOld && config.useDatOldFallback() && oldReadable;
@@ -384,7 +398,7 @@ public final class RescueService {
             join.save();
             Incident incident = IncidentRecorder.recordUnreadable(
                     context(join, pending.folder(), pending.originals()), pending.outcome(), pending.error());
-            new IncidentStore(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
+            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
             LOGGER.warn(
                     "[{}] {} joined with {} (T2). Report: {}",
                     ModInfo.MOD_ID,

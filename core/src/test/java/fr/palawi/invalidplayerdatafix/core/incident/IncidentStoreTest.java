@@ -30,7 +30,7 @@ class IncidentStoreTest {
 
     @Test
     void foldersAreNamedByLocalTimeWithACounter() throws Exception {
-        IncidentStore store = new IncidentStore(world);
+        IncidentStore store = new IncidentStore(world.resolve(IncidentStore.FOLDER));
 
         Path first = store.create(PLAYER, TIME);
         Path second = store.create(PLAYER, TIME);
@@ -45,7 +45,7 @@ class IncidentStoreTest {
         Path data = Files.createDirectories(world.resolve("playerdata"));
         Path dat = Files.write(data.resolve(PLAYER + ".dat"), new byte[] {31, -117, 8, 0, 1, 2, 3});
         Path old = data.resolve(PLAYER + ".dat_old");
-        Path incident = new IncidentStore(world).create(PLAYER, TIME);
+        Path incident = new IncidentStore(world.resolve(IncidentStore.FOLDER)).create(PLAYER, TIME);
 
         List<String> copied = IncidentStore.backup(incident, List.of(dat, old));
 
@@ -56,7 +56,7 @@ class IncidentStoreTest {
 
     @Test
     void payloadsAreCompressedNbtWithTheDataVersion() throws Exception {
-        Path incident = new IncidentStore(world).create(PLAYER, TIME);
+        Path incident = new IncidentStore(world.resolve(IncidentStore.FOLDER)).create(PLAYER, TIME);
         List<String> taken = new ArrayList<>();
 
         Optional<String> first = IncidentStore.writePayload(
@@ -74,7 +74,7 @@ class IncidentStoreTest {
 
     @Test
     void payloadsOverTwoMebibytesStayInOriginalOnly() throws Exception {
-        Path incident = new IncidentStore(world).create(PLAYER, TIME);
+        Path incident = new IncidentStore(world.resolve(IncidentStore.FOLDER)).create(PLAYER, TIME);
 
         Optional<String> name = IncidentStore.writePayload(
                 incident,
@@ -89,7 +89,7 @@ class IncidentStoreTest {
 
     @Test
     void pruneKeepsTheLatestAndEveryIncidentStillQuarantined() throws Exception {
-        IncidentStore store = new IncidentStore(world);
+        IncidentStore store = new IncidentStore(world.resolve(IncidentStore.FOLDER));
         Path handled = store.create(PLAYER, TIME.minusDays(3));
         Path quarantined = store.create(PLAYER, TIME.minusDays(2));
         Path recent = store.create(PLAYER, TIME.minusDays(1));
@@ -115,7 +115,7 @@ class IncidentStoreTest {
 
     @Test
     void pruneKeepsAnIncidentWhoseRestoreFailed() throws Exception {
-        IncidentStore store = new IncidentStore(world);
+        IncidentStore store = new IncidentStore(world.resolve(IncidentStore.FOLDER));
         Path failed = store.create(PLAYER, TIME.minusDays(1));
         Path latest = store.create(PLAYER, TIME);
         Files.writeString(
@@ -130,7 +130,7 @@ class IncidentStoreTest {
 
     @Test
     void anIncidentWhoseReportsAreNotCompleteIsNotListed() throws Exception {
-        Path folder = new IncidentStore(world).create(PLAYER, TIME);
+        Path folder = new IncidentStore(world.resolve(IncidentStore.FOLDER)).create(PLAYER, TIME);
         Files.createDirectories(folder.resolve("report.txt").resolve("in-the-way"));
         IncidentRecorder.Context context = new IncidentRecorder.Context(
                 PLAYER,

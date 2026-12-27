@@ -41,7 +41,8 @@ class HostDataTest {
         List<String> keys = PlayerData.of(host).units().stream().map(Unit::id).toList();
         assertTrue(keys.contains("key.pdrtest:broken"), keys.toString());
 
-        Path incident = new IncidentStore(world).create(UUID.randomUUID(), LocalDateTime.of(2026, 11, 16, 15, 0));
+        Path incident = new IncidentStore(world.resolve(IncidentStore.FOLDER))
+                .create(UUID.randomUUID(), LocalDateTime.of(2026, 11, 16, 15, 0));
         List<String> copied = IncidentStore.backup(incident, List.of(levelDat, SourceFiles.old(levelDat)));
         assertEquals(List.of("level.dat", "level.dat_old"), copied);
         assertEquals(-1L, Files.mismatch(levelDat, incident.resolve("original/level.dat")));

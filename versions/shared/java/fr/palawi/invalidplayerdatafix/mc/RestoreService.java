@@ -4,7 +4,6 @@ import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.incident.Incident;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentRecorder;
-import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.incident.Outcome;
 import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
@@ -84,7 +83,7 @@ public final class RestoreService {
             if (!players(world).contains(id)) {
                 return;
             }
-            Path root = new IncidentStore(world).root();
+            Path root = WorldFolder.store(world).root();
             DataSource data = source.get();
             RestoreJoin.recover(root, id, sha(data));
             DataSource written = null;
@@ -113,7 +112,7 @@ public final class RestoreService {
                     name);
             return false;
         }
-        Path root = new IncidentStore(world).root();
+        Path root = WorldFolder.store(world).root();
         IncidentRecorder.Context context = new IncidentRecorder.Context(
                 id,
                 name,
@@ -314,7 +313,7 @@ public final class RestoreService {
     }
 
     private static void forgetIfDone(Path world, UUID id) throws IOException {
-        Path root = new IncidentStore(world).root();
+        Path root = WorldFolder.store(world).root();
         if (!Files.isRegularFile(RestoreQueue.file(root, id)) && !Files.isRegularFile(RestorePending.file(root, id))) {
             players(world).remove(id);
         }
@@ -327,7 +326,7 @@ public final class RestoreService {
     }
 
     private static Path root(GameJoin join) {
-        return new IncidentStore(join.worldDirectory()).root();
+        return WorldFolder.store(join.worldDirectory()).root();
     }
 
     private static Set<UUID> players(Path world) throws IOException {
@@ -335,7 +334,7 @@ public final class RestoreService {
         Set<UUID> players = WAITING.get(key);
         if (players == null) {
             players = new HashSet<>();
-            Path root = new IncidentStore(world).root();
+            Path root = WorldFolder.store(world).root();
             for (UUID player : IncidentFiles.players(root)) {
                 if (Files.isRegularFile(RestoreQueue.file(root, player))
                         || Files.isRegularFile(RestorePending.file(root, player))) {

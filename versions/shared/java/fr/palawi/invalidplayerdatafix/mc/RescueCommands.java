@@ -9,7 +9,6 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.incident.EntryStatus;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
-import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.recurring.RecurringIssues;
 import fr.palawi.invalidplayerdatafix.core.restore.RestorePending;
 import fr.palawi.invalidplayerdatafix.core.restore.RestoreQueue;
@@ -377,7 +376,7 @@ public final class RescueCommands {
         say(
                 context,
                 Component.literal("Closed the recurring issue " + key + ". Its record is kept in "
-                        + IncidentStore.FOLDER + "/" + RecurringIssues.FOLDER + "/closed/."));
+                        + root(server).getFileName() + "/" + RecurringIssues.FOLDER + "/closed/."));
         return 1;
     }
 
@@ -448,6 +447,6 @@ public final class RescueCommands {
     }
 
     private static Path root(MinecraftServer server) {
-        return new IncidentStore(world(server)).root();
+        return WorldFolder.store(world(server)).root();
     }
 }

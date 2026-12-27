@@ -34,8 +34,9 @@ public final class IncidentStore {
 
     private final Path root;
 
-    public IncidentStore(Path worldDirectory) {
-        this.root = worldDirectory.resolve(FOLDER);
+    /** {@code root} is {@code <world>/invalidplayerdatafix}, or the former folder when it could not move. */
+    public IncidentStore(Path root) {
+        this.root = root;
     }
 
     public Path root() {
