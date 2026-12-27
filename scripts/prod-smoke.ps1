@@ -288,7 +288,7 @@ if ($Loader -eq 'fabric') {
 }
 if (-not $SkipScenarios) {
     # Logs the time the mod's hooks take on each normal join (SPEC.md scenario S12).
-    $launchArgs = @('-Dplayerdatarescue.timing=true') + $launchArgs
+    $launchArgs = @('-Dinvalidplayerdatafix.timing=true') + $launchArgs
 }
 Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs
 if (-not $SkipScenarios) {

@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.palawi.invalidplayerdatafix.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "invalidplayerdatafix.refmap.json",
+  "mixins": ["CommandsMixin", "ConnectionAccess", "ConnectionMixin", "PlayerDataStorageMixin", "PlayerListAccess", "PlayerListMixin", "ServerLoginPacketListenerImplMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -249,7 +249,7 @@ function Invoke-RealClientScenario {
     $client = Start-RealClient -Launcher $Context.Launcher -Root $Context.Root -Version $Context.Version -JavaExe $javaExe `
         -Name $player -GameDir (Join-Path $Context.RunRoot $player) -Port $ServerPort
     try {
-        if (-not (Wait-ForLog -Offset $joinOffset -Pattern "\[playerdatarescue\] (rescued $player |$player joined, but the game could not load )" -Seconds 300)) {
+        if (-not (Wait-ForLog -Offset $joinOffset -Pattern "\[invalidplayerdatafix\] (rescued $player |$player joined, but the game could not load )" -Seconds 300)) {
             $problems += "$id (real client): no rescue of $player in the server log."
         } else {
             Start-Sleep -Seconds $realClientStaySeconds
@@ -359,7 +359,7 @@ function Invoke-RealClientScenarios {
         }
         $chat = @(Get-RealClientChat -Client $operator)
         foreach ($player in $rescued) {
-            $notice = @($chat | Where-Object { $_.Contains("[Player Data Rescue] $player joined after a rescue") }) | Select-Object -First 1
+            $notice = @($chat | Where-Object { $_.Contains("[Invalid Player Data Fix] $player joined after a rescue") }) | Select-Object -First 1
             if ($notice) { $summary += "operator notice shown by OpClient: $notice" }
             else { $failures += "OpClient (real client) did not show the operator notice for $player. Chat: [$($chat -join ' | ')]" }
         }

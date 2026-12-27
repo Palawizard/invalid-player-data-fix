@@ -17,7 +17,7 @@ function Get-RecurringKey {
 
 function Get-RecurringRecords {
     param([string]$Folder)
-    $dir = Join-Path $serverDir "smokeworld/playerdatarescue/recurring$Folder"
+    $dir = Join-Path $serverDir "smokeworld/invalidplayerdatafix/recurring$Folder"
     if (-not (Test-Path -LiteralPath $dir)) { return , @() }
     return , @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | ForEach-Object {
             @{ File = $_; Record = (Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json) }
@@ -33,7 +33,7 @@ function Get-RecurringStreaks {
     # The streak of every player on the S13 key, by UUID, with the player's name.
     param([string]$Key)
     $streaks = @{}
-    $root = Join-Path $serverDir 'smokeworld/playerdatarescue'
+    $root = Join-Path $serverDir 'smokeworld/invalidplayerdatafix'
     if (-not (Test-Path -LiteralPath $root)) { return $streaks }
     foreach ($dir in @(Get-ChildItem -LiteralPath $root -Directory)) {
         $file = Join-Path $dir.FullName 'streaks.json'
@@ -135,7 +135,7 @@ function Test-RecurringRecord {
                 }
             }
         }
-        $folder = Join-Path $serverDir 'smokeworld/playerdatarescue/recurring'
+        $folder = Join-Path $serverDir 'smokeworld/invalidplayerdatafix/recurring'
         $left = @()
         if (Test-Path -LiteralPath $folder) { $left = @(Get-ChildItem -LiteralPath $folder -File) }
         if ($left.Count -gt 0) { $problems += "S14: files left in recurring/: $(@($left | ForEach-Object { $_.Name }) -join ', ')." }
@@ -157,10 +157,10 @@ function Test-RecurringNotice {
     $problems = @()
     $received = @($OperatorOutput -split "`r?`n")
     $notices = @($received | Where-Object {
-            $_.Contains('playerdatarescue.operator.recurring') -and -not $_.Contains('playerdatarescue.operator.recurring_unknown') -and $_.Contains($key)
+            $_.Contains('invalidplayerdatafix.operator.recurring') -and -not $_.Contains('invalidplayerdatafix.operator.recurring_unknown') -and $_.Contains($key)
         })
     if ($notices.Count -ne 1) { $problems += "S13 the operator OpBot got the recurring notice $($notices.Count) time(s), expected 1." }
-    $rescues = @($received | Where-Object { $_.Contains('playerdatarescue.operator.rescued') -and $_.Contains($Scenario.Player) })
+    $rescues = @($received | Where-Object { $_.Contains('invalidplayerdatafix.operator.rescued') -and $_.Contains($Scenario.Player) })
     if ($rescues.Count -ne $Scenario.Join.Count) {
         $problems += "S13 the operator OpBot got the rescue notice $($rescues.Count) time(s), expected $($Scenario.Join.Count)."
     }

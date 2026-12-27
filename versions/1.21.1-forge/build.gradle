@@ -24,6 +24,6 @@ dependencies {
 
 tasks.named('jar', Jar) {
     manifest {
-        attributes('MixinConfigs': 'playerdatarescue.mixins.json')
+        attributes('MixinConfigs': 'invalidplayerdatafix.mixins.json')
     }
 }

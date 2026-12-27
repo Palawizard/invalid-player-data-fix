@@ -26,4 +26,4 @@ ordering = "NONE"
 side = "BOTH"
 
 [[mixins]]
-config = "playerdatarescue.mixins.json"
+config = "invalidplayerdatafix.mixins.json"

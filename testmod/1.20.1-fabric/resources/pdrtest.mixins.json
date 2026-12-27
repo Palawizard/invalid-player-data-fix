@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "fr.palawi.playerdatarescue.testmod.fabric.mixin",
+  "package": "fr.palawi.invalidplayerdatafix.testmod.fabric.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": ["PlayerDataStorageMixin", "PlayerListMixin", "PlayerMixin"],
   "injectors": {

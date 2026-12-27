@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.palawi.invalidplayerdatafix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AttachmentHolderMixin", "CommandsMixin", "ConnectionAccess", "ConnectionMixin", "NeoForgeConfigurationMixin", "ItemStackMixin", "PlayerDataStorageMixin", "PlayerListAccess", "PlayerListMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -11,7 +11,7 @@ version = project.mod_version
 group = project.mod_group
 
 base {
-    archivesName = "player-data-rescue-${project.minecraft_version}-${project.loader_name}"
+    archivesName = "invalid-player-data-fix-${project.minecraft_version}-${project.loader_name}"
 }
 
 java {
@@ -79,7 +79,7 @@ tasks.withType(AbstractArchiveTask).configureEach {
 tasks.withType(Jar).configureEach {
     manifest {
         attributes(
-                'Implementation-Title': 'player-data-rescue',
+                'Implementation-Title': 'invalid-player-data-fix',
                 'Implementation-Version': project.version,
                 'Minecraft-Version': project.minecraft_version
         )

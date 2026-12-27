@@ -209,7 +209,7 @@ jobs:
             build/prod-smoke/*/crash-reports/
             build/prod-smoke/*/smokeworld/playerdata/
             build/prod-smoke/*/smokeworld/players/data/
-            build/prod-smoke/*/smokeworld/playerdatarescue/
+            build/prod-smoke/*/smokeworld/invalidplayerdatafix/
           if-no-files-found: ignore
 
       - name: Upload release JAR
@@ -232,7 +232,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           path: release
-          pattern: player-data-rescue-*
+          pattern: invalid-player-data-fix-*
           merge-multiple: true
 
       - name: Check every band and loader JAR
@@ -308,14 +308,14 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           path: release
-          pattern: player-data-rescue-*
+          pattern: invalid-player-data-fix-*
           merge-multiple: true
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Player Data Rescue ${{ github.ref_name }}
+          name: Invalid Player Data Fix ${{ github.ref_name }}
           body_path: .github/release-notes/${{ github.ref_name }}.md
           files: release/**/*.jar
           prerelease: true
@@ -353,7 +353,7 @@ jobs:
           curseforge-id: ${{ vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: release/${{ matrix.artifact }}-*.jar
-          name: Player Data Rescue ${{ steps.meta.outputs.version }} for ${{ matrix.target }} (${{ matrix.loaderName }})
+          name: Invalid Player Data Fix ${{ steps.meta.outputs.version }} for ${{ matrix.target }} (${{ matrix.loaderName }})
           version: ${{ steps.meta.outputs.version }}+${{ matrix.target }}-${{ matrix.loader }}
           version-type: beta
           changelog-file: .github/release-notes/${{ github.ref_name }}.md

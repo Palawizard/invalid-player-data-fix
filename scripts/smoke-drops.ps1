@@ -34,14 +34,14 @@ function Invoke-UnwritableIncidentCheck {
             @{ Command = "item replace entity $player container.16 with minecraft:brick 12"; Answer = (Get-RconAnswer Item $player) },
             @{ Command = "item replace entity $player container.17 with $shulkerBox"; Command1201 = "item replace entity $player container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box $player) }) }
     Invoke-PrepareJoin -Scenario $scenario -Modes 'rename-item,rename-nested-item' -RunSetup $true | Out-Null
-    $blocker = Join-Path $serverDir "smokeworld/playerdatarescue/$(Get-OfflineUuid -Name $player)"
+    $blocker = Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $player)"
     [System.IO.File]::WriteAllText($blocker, 'not a folder')
     try {
         $join = Invoke-RestoreJoin -ScenarioId 'unwritable incident' -Player $player -Modes ''
     } finally {
         [System.IO.File]::Delete($blocker)
     }
-    if ($join.Output.Contains('playerdatarescue.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
+    if ($join.Output.Contains('invalidplayerdatafix.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
     if ($join.Log -notmatch "could not set aside the data the game dropped while loading $player") { throw 'unwritable incident: the log does not say that nothing was set aside.' }
     $slots = @('inv.16')
     if ($band.compileTarget -ne '1.20.1') { $slots += 'inv.17' }

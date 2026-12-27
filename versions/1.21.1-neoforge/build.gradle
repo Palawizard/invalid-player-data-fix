@@ -14,7 +14,7 @@ neoForge {
     version = project.neo_version
 
     mods {
-        playerdatarescue {
+        invalidplayerdatafix {
             sourceSet sourceSets.main
         }
     }
