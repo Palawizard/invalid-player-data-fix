@@ -97,13 +97,15 @@ After the scenarios, the server is stopped and started again without the release
 
 With `-Dplayerdatarescue.timing=true`, which `prod-smoke.ps1` passes to the server when it runs the scenarios, the mod adds up the time spent in its hooks during a join, measured with `System.nanoTime()` around the body of each hook, and logs it when the login handler returns: `normal path for S12Bot: <µs> us in <n> hook call(s)`. Without the property, the timing costs one static field read per hook; the hooks themselves still run. S12 joins three times and fails when the median is above 1000 µs: with several servers running on one machine, any single join, also one with nothing to look for, can take 2 to 4 ms (seen on 2026-12-24). The hooks on a normal join are the login handler's return hook on every band, the look at the loaded player for silent drops (T4), and on 1.20.1 also the read hook of `PlayerDataStorage#load`; the placement guard and the unreadable file hook only run on a failure. The hold and the two releases of the placement's packets are timed too (three more hook calls). A release sends the packets the game queued during the placement, so its time includes the game's own sends (chunks and entities in view, more with a larger view distance): the measure is an upper bound of the mod's cost, which is a list entry per held packet and a second pass through `Connection#send`. Each packet the server sends also goes through the hold check of `Connection#send`, which is left out of the measure: when nothing is held it is a callback object and one volatile field read, and timing it would cost more than it does.
 
-Measured on 2026-12-24 in the production-JAR smoke test (`./scripts/prod-smoke.ps1 -SkipBuild`, three servers at a time, Linux laptop), median of the three joins of `S12Bot`:
+Measured on 2026-12-27 in the production-JAR smoke test of the CI (one GitHub runner per band and loader), median of the three joins of `S12Bot`:
 
 | Band | Forge | Fabric | NeoForge |
 |---|---|---|---|
-| 1.20.1 (8 hook calls) | 185.3 µs | 161.2 µs | |
-| 1.21.1 (7 hook calls) | 106.2 µs | 107.0 µs | 79.4 µs |
-| 26.3 (7 hook calls) | 121.2 µs | 537.9 µs | 132.8 µs |
+| 1.20.1 (8 hook calls) | 182.5 µs | 217.6 µs | |
+| 1.21.1 (7 hook calls) | 133.8 µs | 143.1 µs | 117.7 µs |
+| 26.3 (7 hook calls) | 142.1 µs | 131.0 µs | 158.4 µs |
+
+These joins only pay the quick check for silent drops. A join where that check finds a sign also runs the full search: on 26.3 Fabric, where a decode problem in the test mod set it off at every join, the median was 1002.7 µs in the CI of 2026-12-24.
 
 Before the look for silent drops (2026-11-24, one band at a time, second join of a player with no items), a join took 15.6 to 82.1 µs in 4 or 5 hook calls.
 
