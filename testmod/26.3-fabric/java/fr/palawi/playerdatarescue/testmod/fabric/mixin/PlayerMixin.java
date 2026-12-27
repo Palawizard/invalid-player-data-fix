@@ -45,7 +45,9 @@ abstract class PlayerMixin {
     @Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
     private void pdrtest$read(ValueInput input, CallbackInfo ci) {
         boolean isInt = input.getInt(TestModes.ATTACHMENT_ID).isPresent();
-        String text = input.getStringOr(TestModes.ATTACHMENT_ID, "");
+        // Asking for a string where an int is stored is a decode problem the game reports, which would
+        // make every normal join look odd (S12).
+        String text = isInt ? "" : input.getStringOr(TestModes.ATTACHMENT_ID, "");
         if (!isInt && text.isEmpty()) {
             return;
         }
