@@ -209,6 +209,8 @@ Decided on 2026-11-24 (ADR-PDR-013): a restore always goes through the game's ow
 
 ## 8. Configuration (`config/invalidplayerdatafix.json`)
 
+The file is written at the first start. At every start, a missing key gets its default value and is added to the file.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Master switch. |
