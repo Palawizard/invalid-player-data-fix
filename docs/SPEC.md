@@ -59,7 +59,7 @@ Some "Invalid player data" errors happen with any data, even for a brand new pla
 When T1, T2 or T3 occurs for player P (T4 is described after the steps):
 
 1. Backup. Copy the source file and its `_old` counterpart, unchanged, into the *incident* folder. If the copy fails, stop and fall back to vanilla behaviour, with an error in the log. The mod never continues without a backup.
-2. Parse. Read the raw NBT root. If parsing fails (T2), try the `_old` file. If both fail, P starts as a new player, and the incident records "unreadable file".
+2. Parse. Read the raw NBT root. If parsing fails, or the game fails to load the file (T2), try the `_old` file. If both fail, P starts as a new player, and the incident records "unreadable file".
 3. Salvage. Rebuild P section by section (§4). Each section loads on its own. A failure quarantines that section or that single entry, and salvage continues.
 4. Place. Place P in the world with the salvaged data. If placement fails, retry once with the minimal profile. If that fails too, the failure is not data-related (§2). A retry after a failed placement runs on the same connection: the client only gets the packets of the placement that worked, and stays connected (ADR-PDR-012).
 5. Persist. Save P's new state through the normal save path straight away, so the broken data is not read again on the next join. The original file is already in the incident folder.
@@ -204,6 +204,7 @@ Decided on 2026-11-24 (ADR-PDR-013): a restore always goes through the game's ow
   - P is not in the world (the failure is not data-related, the rescue is off or did not run): P's data is put back as it was before the restore, the half-placed player is removed without a save, and each entry becomes `restore_failed`. It can be queued again. The values the backup incident kept as replaced are in P's data again, so they become `restored` there.
   - The join never reports its result (the server stops, or P leaves between the read and the placement): the next join of P settles it. If P's file is still the one from before the restore, the entries are queued again and the replaced values of the backup become `restored`; otherwise the data holds the entries, and they become `restored`.
 - Stacks that drop at P's feet are not part of the data, so they drop whenever P gets in, even after a rescue or at a later join. They go through the game's data fixes from the version they were saved with. A stack the game cannot read is logged with its data and not dropped: an entry whose stacks all fail this way becomes `restore_failed`, any other such stack is tried again at P's next join. When another mod cancels or replaces the drop, the log says so with the stack's data, and the stack is not tried again, since that mod may have given it itself: the status of the entry stays as it is, with a reason that says to check that P got it, and the message to P does not count an entry whose stacks all ended this way.
+- An entry whose files the disk cannot read stays queued, with an error in the log, and does not hold back the others. When the game cannot load the file the entries were put into (T2), they become `restore_failed` and can be queued again.
 - An entry that cannot go back (missing payload, another data version, a section with an element that is not a stack or an effect) becomes `restore_failed` with the reason and keeps its payload; vehicles are refused by the command already. When no entry of a join goes into the data, no backup incident is made.
 - Naming a dismissed entry in `restore` sets it aside again (`quarantined`) before it is queued, so retention keeps its incident.
 
@@ -218,7 +219,7 @@ The file is written at the first start. At every start, a missing key gets its d
 | `notifyOperators` | `true` | Summary to online operators. |
 | `commandPermissionLevel` | `3` | Permission level for `/playerdatafix`. |
 | `maxIncidentsPerPlayer` | `20` | Retention for fully handled incidents. |
-| `useDatOldFallback` | `true` | Try the `_old` file when the main file cannot be parsed. On 1.21.1 and 26.3 the game itself reads `.dat_old` whatever this setting says (checked in their sources), and the report says so; on 1.20.1 the mod does it. |
+| `useDatOldFallback` | `true` | Try the `_old` file when the main file cannot be parsed or loaded. On 1.21.1 and 26.3 the game itself reads `.dat_old` whatever this setting says (checked in their sources), and the report says so; on 1.20.1 the mod does it. |
 | `rescuePlacementFailures` | `true` | Handle T3. When `false`, the player is still disconnected as without the mod, but a half-placed player is removed without being saved, so the data on disk stays the original. |
 | `recurringThreshold` | `3` | Joins or players before a failure becomes a recurring issue (§4.4). At least 2. |
 | `logFullStackTraces` | `false` | Put full traces in the log. They are always in `report.txt`. |
