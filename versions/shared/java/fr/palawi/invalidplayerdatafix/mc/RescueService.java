@@ -358,6 +358,20 @@ public final class RescueService {
         return pending == null ? Optional.empty() : Optional.ofNullable(pending.fallback());
     }
 
+    /** The {@code .dat_old} that {@link #previousSave} gave could not be loaded: the player starts from scratch. */
+    public static void previousSaveFailed(UUID id, String name, Exception failure) {
+        LOGGER.error("[{}] could not load the previous save of {}", ModInfo.MOD_ID, name, failure);
+        UNREADABLE.computeIfPresent(
+                id,
+                (player, pending) -> new Unreadable(
+                        pending.folder(),
+                        pending.originals(),
+                        Outcome.UNREADABLE_FILE,
+                        pending.error(),
+                        pending.time(),
+                        null));
+    }
+
     /**
      * The game placed the player without a rescue. Sets aside what it dropped from their data
      * (T4), then ends the restore and the recurring issues of this join.
