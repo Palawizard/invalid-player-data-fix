@@ -10,8 +10,8 @@ Same Minecraft versions and loaders as 0.1.0.
 
 ### Added
 
-- What the game deletes without an error is now set aside too, with its own report: an item, an effect or a vehicle whose mod is gone, a container that lost an item of a removed mod (1.21.1 and 26.3), data of a removed mod (Forge capabilities, Fabric API attachments and `mod:key` entries), and on NeoForge an attachment that fails to load. Once the mod is back, `/playerdatafix restore` returns them; vehicles still cannot be restored.
-- A message of its own for a player whose vehicle could not be loaded.
+- What the game deletes without an error is now set aside too, with its own report: an item, an effect or a vehicle whose mod is gone, a container that lost an item of a removed mod, with all its content (1.21.1 and 26.3), data of a removed mod (Forge capabilities, Fabric API attachments and `mod:key` entries), and on NeoForge an attachment that fails to load. Once the mod is back, `/playerdatafix restore` returns them; vehicles still cannot be restored.
+- A message of its own for a player who only lost their vehicle.
 
 ### Changed
 
@@ -24,6 +24,7 @@ Same Minecraft versions and loaders as 0.1.0.
 
 - A restored stack that had to drop at the player's feet kept a wrong count when it was saved by an older Minecraft version. It now goes through the game's own data fixes.
 - A restored stack that the game cannot read was marked as restored and lost. The restore now fails and can be tried again.
+- After a disk error, the mod could forget a waiting restore until the server restarted.
 - In singleplayer, restores waiting in a backup that replaced the world were ignored until the game was restarted.
 - A config file that the disk could not read was replaced by the defaults. It is now left as it is, with a warning in the log.
 
@@ -31,6 +32,7 @@ Same Minecraft versions and loaders as 0.1.0.
 
 - A vehicle that was set aside cannot be restored yet; its data is kept in the rescue folder.
 - An item that stays in its slot but loses something other than an item is not noticed, and the slots that other mods add are not checked.
+- On Fabric 1.20.1, an effect of a removed mod can turn into another effect, because that version saves effects by number. The mod does not notice it.
 - No NeoForge build for 1.20.1.
 
 ## [0.1.0] - 2026-12-07
