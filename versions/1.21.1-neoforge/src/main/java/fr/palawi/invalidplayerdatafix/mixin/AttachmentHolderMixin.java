@@ -18,7 +18,8 @@ abstract class AttachmentHolderMixin {
             at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;error(Ljava/lang/String;Ljava/lang/Object;)V"),
             index = 1)
     private Object invalidplayerdatafix$unknownKey(String message, Object key) {
-        invalidplayerdatafix$skipped(key, new DroppedException("no attachment type is registered or saved under this key"));
+        invalidplayerdatafix$skipped(
+                key, new DroppedException("no attachment type is registered or saved under this key"));
         return key;
     }
 
