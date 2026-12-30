@@ -116,6 +116,8 @@ function Invoke-TakeoverCheck {
     $incidents = @(Get-PlayerIncidents -Player 'S2Bot')
     if ($incidents.Count -ne 1) { throw "S19: $($incidents.Count) incident(s) of S2Bot, expected the one of 0.1.0." }
     if (-not $listed.Contains($incidents[0].Name)) { throw "S19: /playerdatafix list does not show $($incidents[0].Name): $listed" }
+    $shown = Invoke-RconCommand -Command "playerdatafix show S2Bot $($incidents[0].Name)"
+    if ($shown -notmatch 'run /playerdatafix restore' -or $shown -match '/pdrescue') { throw "S19: /playerdatafix show does not name the new command: $shown" }
     # The scenarios count the incidents and the failures in a row of their players from zero.
     foreach ($player in 'S2Bot', 'S20Bot') {
         Remove-Item -LiteralPath (Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $player)") -Recurse -Force

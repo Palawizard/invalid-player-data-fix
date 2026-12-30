@@ -570,6 +570,26 @@ function Invoke-RemovedModCheck {
     Write-Host "  S10: the world loaded without the mod, S12Bot joined, and the $(@($incidentSnapshot -split "`n").Count) incident file(s) are unchanged"
 }
 
+function Invoke-DisabledCheck {
+    # SPEC.md scenario S21: with "enabled": false, the game handles a failed placement on its own.
+    param([System.Diagnostics.Process]$ServerProcess, [datetime]$Deadline)
+    $script:scenarioServer = $ServerProcess
+    $script:scenarioDeadline = $Deadline
+    $player = 'S21Bot'
+    Set-PlayerModes -Player $player -Modes 'attach'
+    Invoke-FirstJoin -Id 'S21' -Player $player
+    if (-not (Wait-ForLog -Offset 0 -Pattern "saved attachment pdrtest:broken of $player as int")) { throw "S21: the attachment of $player was not saved." }
+    $offset = Get-LatestLogLength
+    Set-PlayerModes -Player $player -Modes 'attach,placement-rejects-attachment'
+    $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
+    $log = Get-LogSince -Offset $offset
+    if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S21: the join of $player did not hit the test mod failure." }
+    if ($output -notmatch 'multiplayer\.disconnect\.invalid_player_data') { throw "S21: $player did not get the disconnect of the game: $output" }
+    if ($log -match '\[invalidplayerdatafix\]') { throw 'S21: the mod is disabled and still logs.' }
+    if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S21: the mod is disabled and still wrote to its folder.' }
+    Write-Host "  S21: with enabled set to false, $player got the game's own disconnect, and the mod logged and wrote nothing"
+}
+
 function Install-JoinBot {
     # Compiled once per run instead of once per join by the single-file source launcher.
     $botDir = Join-Path $serverDir 'join-bot'

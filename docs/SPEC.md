@@ -247,6 +247,7 @@ Each scenario maps to automated tests: fixture tests, or the production-JAR smok
 | S18 | P's data holds a capability, an attachment (NeoForge or Fabric API) or a `mod:key` of mod X, and X is removed. | P joins. | That key is quarantined with the suspect X (not installed). Everything else stays. |
 | S19 | The config file and the world folder of 0.1.0, with one incident. | The server starts with this version, and an operator runs `list` for the player of that incident. | Both have the new name and the same files, nothing is left under the old name, and the incident is listed. |
 | S20 | The same files, with the 0.1.0 JAR still installed next to this version. | P joins with data that makes the placement fail. | This version logs that it stays off, and `/playerdatafix` does not exist. 0.1.0 rescues P, who plays normally. The files of 0.1.0 keep their name and content. |
+| S21 | The config has `"enabled": false`. | P joins with data that makes the placement fail. | P gets the disconnect of the game, "Invalid player data". The mod logs nothing about it and writes no incident. |
 
 ## Glossary
 

@@ -141,16 +141,17 @@ function Get-ServerLog {
 }
 
 function Invoke-Server {
-    # Release is the run of the scenarios. In the other two the mod must not be on: Both has the
+    # Release is the run of the scenarios. In Both and Removed the mod must not be on: Both has the
     # 0.1.0 JAR next to the release JAR (S20), and Removed comes after the scenarios wrote
-    # incidents, without the release JAR (S10).
-    param([string]$JavaExe, [string[]]$LaunchArgs, [ValidateSet('Release', 'Both', 'Removed')][string]$Run = 'Release')
+    # incidents, without the release JAR (S10). Disabled has "enabled": false in the config (S21).
+    param([string]$JavaExe, [string[]]$LaunchArgs, [ValidateSet('Release', 'Both', 'Removed', 'Disabled')][string]$Run = 'Release')
     $label = @{
-        Release = 'with the release JAR'
-        Both    = 'with the release JAR and the one of 0.1.0 (S20)'
-        Removed = 'without the release JAR (S10)'
+        Release  = 'with the release JAR'
+        Both     = 'with the release JAR and the one of 0.1.0 (S20)'
+        Removed  = 'without the release JAR (S10)'
+        Disabled = 'with the release JAR and "enabled": false (S21)'
     }[$Run]
-    $modOff = $Run -ne 'Release'
+    $modOff = @('Both', 'Removed') -contains $Run
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
     $stderr = Join-Path $serverDir 'smoke.stderr.log'
     Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
@@ -186,10 +187,11 @@ function Invoke-Server {
                         'Release' { Invoke-SmokeScenarios -ServerProcess $process -Deadline $deadline }
                         'Both' { Invoke-BothVersionsCheck -ServerProcess $process -Deadline $deadline }
                         'Removed' { Invoke-RemovedModCheck -ServerProcess $process -Deadline $deadline }
+                        'Disabled' { Invoke-DisabledCheck -ServerProcess $process -Deadline $deadline }
                     }
                 } catch { $scenarioError = $_.Exception.Message }
                 # The real client runs even when a join client scenario failed: both results count.
-                if ($RealClient -and -not $modOff -and -not $process.HasExited) {
+                if ($RealClient -and $Run -eq 'Release' -and -not $process.HasExited) {
                     try { Invoke-RealClientScenarios -Context $realClientContext }
                     catch { $scenarioError = (@($scenarioError, $_.Exception.Message) | Where-Object { $_ }) -join [Environment]::NewLine }
                 }
@@ -311,4 +313,13 @@ if (-not $SkipScenarios) {
     Remove-Item -LiteralPath (Join-Path (Join-Path $serverDir 'mods') (Split-Path -Leaf $modJar)) -Force
     Move-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Destination (Join-Path $serverDir 'logs/with-mod.log') -Force
     Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs -Run Removed
+    if ("$($band.compileTarget)-$Loader" -eq '26.3-fabric') {
+        # The switch is read by code that every band shares, so one band is enough.
+        Copy-Item -LiteralPath $modJar -Destination (Join-Path $serverDir 'mods')
+        Move-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Destination (Join-Path $serverDir 'logs/without-mod.log') -Force
+        $config = Join-Path $serverDir 'config/invalidplayerdatafix.json'
+        Set-Content -LiteralPath $config -Value '{"enabled": false}' -Encoding ascii
+        try { Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs -Run Disabled }
+        finally { Remove-Item -LiteralPath $config -Force }
+    }
 }

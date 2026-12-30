@@ -20,6 +20,8 @@ All notable changes to Invalid Player Data Fix are listed here. The format follo
 
 - A restored stack that had to drop at the player's feet kept a wrong count when it was saved by an older Minecraft version. It now goes through the game's own data fixes.
 - A restored stack that the game cannot read was marked as restored and lost. The restore now fails and can be tried again.
+- In singleplayer, restores waiting in a backup that replaced the world were ignored until the game was restarted.
+- A config file that the disk could not read was replaced by the defaults. It is now left as it is, with a warning in the log.
 
 ## [0.1.0] - 2026-12-07
 
