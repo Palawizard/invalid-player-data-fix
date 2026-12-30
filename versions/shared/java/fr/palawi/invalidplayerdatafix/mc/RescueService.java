@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +47,9 @@ public final class RescueService {
     private static LoaderBridge bridge;
     private static RescueConfig config = RescueConfig.DEFAULTS;
     private static final RescueState STATE = new RescueState();
-    private static final Map<UUID, Unreadable> UNREADABLE = new HashMap<>();
+    /** On 26.3 the first read of a join can run on a network thread. */
+    private static final Map<UUID, Unreadable> UNREADABLE = new ConcurrentHashMap<>();
+
     private static final Set<Object> FAILED_ATTEMPTS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private RescueService() {}
@@ -129,7 +131,7 @@ public final class RescueService {
         if (!active()) {
             return false;
         }
-        if (STATE.skipRescue(join.id())) {
+        if (STATE.skipRescue(join.server(), join.id())) {
             LOGGER.warn(
                     "[{}] {} failed to join again; the last failure was not data-related, so no rescue is tried"
                             + " until the server restarts",
@@ -172,8 +174,7 @@ public final class RescueService {
             source.restore();
             return false;
         }
-        IncidentStore store = WorldFolder.store(join.worldDirectory());
-        Path folder = store.create(join.id(), LocalDateTime.now());
+        Path folder = WorldFolder.store(join.worldDirectory()).create(join.id(), LocalDateTime.now());
         List<String> originals;
         try {
             originals = IncidentStore.backup(folder, source.backupFiles());
@@ -219,7 +220,7 @@ public final class RescueService {
         } catch (IOException | RuntimeException e) {
             if (result.outcome() == Outcome.NOT_DATA_RELATED) {
                 source.restore();
-                STATE.markNotDataRelated(join.id());
+                STATE.markNotDataRelated(join.server(), join.id());
                 throw e;
             }
             // The player is already in the world with the rescued data: keep them in.
@@ -233,36 +234,34 @@ public final class RescueService {
             DropService.lost(join, result.aside(), dropped);
             incident = null;
         }
-        String shown = shown(join, folder);
         if (result.outcome() == Outcome.NOT_DATA_RELATED) {
             source.restore();
-            STATE.markNotDataRelated(join.id());
+            STATE.markNotDataRelated(join.server(), join.id());
             LOGGER.error(
                     "[{}] {} could not join, and the saved data is not the cause (even a minimal profile failed);"
                             + " nothing was changed. Diagnosis: {}",
                     ModInfo.MOD_ID,
                     join.name(),
                     folder.resolve("report.txt"));
-            if (config.notifyOperators()) {
-                join.tellOperators(incident, shown, config.commandPermissionLevel());
-            }
+            tellOperators(join, incident, folder);
             return false;
         }
         if (incident != null) {
             DropService.clearSlots(join, dropped, incident, folder);
         }
-        saveAndPrune(join, store);
+        saveAndPrune(join);
         if (incident != null) {
-            LOGGER.warn(
-                    "[{}] rescued {} ({}, {}): {} part(s) set aside after {} attempt(s). Report: {}",
-                    ModInfo.MOD_ID,
-                    join.name(),
-                    result.trigger(),
-                    result.outcome().name().toLowerCase(Locale.ROOT),
-                    incident.entries().size(),
-                    result.attempts(),
-                    folder.resolve("report.txt"));
-            notify(join, incident, shown);
+            announce(
+                    join,
+                    incident,
+                    folder,
+                    "rescued %s (%s, %s): %s part(s) set aside after %s attempt(s)"
+                            .formatted(
+                                    join.name(),
+                                    result.trigger(),
+                                    result.outcome().name().toLowerCase(Locale.ROOT),
+                                    incident.entries().size(),
+                                    result.attempts()));
             RecurringService.rescued(join, result);
         }
         return true;
@@ -279,16 +278,14 @@ public final class RescueService {
         RescueResult result =
                 new RescueResult(Trigger.T3, Outcome.NOT_DATA_RELATED, List.of(), List.of(), suspects, failure, 0);
         Incident incident = IncidentRecorder.record(context(join, folder, List.of()), result, Optional.empty());
-        STATE.markNotDataRelated(join.id());
+        STATE.markNotDataRelated(join.server(), join.id());
         LOGGER.error(
                 "[{}] {} could not join as a new player with no saved data, so the saved data is not the cause."
                         + " Diagnosis: {}",
                 ModInfo.MOD_ID,
                 join.name(),
                 folder.resolve("report.txt"));
-        if (config.notifyOperators()) {
-            join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
-        }
+        tellOperators(join, incident, folder);
         return false;
     }
 
@@ -304,7 +301,7 @@ public final class RescueService {
     }
 
     /**
-     * The game could not parse a player file while reading it (T2). Backs up both files before
+     * The game could not load a player file while reading it (T2). Backs up both files before
      * any save can replace them. {@code gameReadsOld} is true on 1.21.1 and 26.3, where the game reads
      * {@code .dat_old} itself whatever the config says. On 1.20.1 it does not, and the returned
      * file is the {@code .dat_old} the band loads instead, when it is readable and the fallback is on.
@@ -321,10 +318,12 @@ public final class RescueService {
                 return Optional.ofNullable(known.fallback());
             }
             Path main = playerDirectory.resolve(id + ".dat");
-            Optional<NbtFormatException> error = SourceFiles.unreadable(main);
-            if (error.isEmpty()) {
+            Optional<NbtFormatException> parseError = SourceFiles.unreadable(main);
+            if (parseError.isEmpty() && SourceFiles.readable(main).isEmpty()) {
                 return Optional.empty();
             }
+            NbtFormatException error = parseError.orElseGet(
+                    () -> new NbtFormatException("the game could not load it, although its format is valid"));
             Path old = SourceFiles.old(main);
             Path folder = WorldFolder.store(worldDirectory).create(id, LocalDateTime.now());
             List<String> originals = IncidentStore.backup(folder, List.of(main, old));
@@ -333,12 +332,12 @@ public final class RescueService {
             Outcome outcome =
                     oldReadable && (gameReadsOld || modReadsOld) ? Outcome.PREVIOUS_SAVE : Outcome.UNREADABLE_FILE;
             Path fallback = modReadsOld ? old : null;
-            UNREADABLE.put(id, new Unreadable(folder, originals, outcome, error.get(), Instant.now(), fallback));
+            UNREADABLE.put(id, new Unreadable(folder, originals, outcome, error, Instant.now(), fallback));
             LOGGER.warn(
                     "[{}] the player file of {} cannot be read ({}); both files are backed up in {}",
                     ModInfo.MOD_ID,
                     name,
-                    error.get().getMessage(),
+                    error.getMessage(),
                     folder);
             return Optional.ofNullable(fallback);
         } catch (IOException | RuntimeException e) {
@@ -349,6 +348,11 @@ public final class RescueService {
         }
     }
 
+    /** True from a T2 until the end of that join. */
+    static boolean isUnreadable(UUID id) {
+        return UNREADABLE.containsKey(id);
+    }
+
     /** The {@code .dat_old} chosen for a pending T2 of this player, if any. */
     public static Optional<Path> previousSave(UUID id) {
         if (UNREADABLE.isEmpty()) {
@@ -356,6 +360,26 @@ public final class RescueService {
         }
         Unreadable pending = UNREADABLE.get(id);
         return pending == null ? Optional.empty() : Optional.ofNullable(pending.fallback());
+    }
+
+    /**
+     * The game could not load the {@code .dat_old} of a pending T2 that this mod can read: the player
+     * starts from scratch. {@code failure} is null on 1.21.1 and 26.3, where the game keeps it to itself.
+     */
+    public static void previousSaveFailed(UUID id, String name, Exception failure) {
+        UNREADABLE.computeIfPresent(id, (key, known) -> {
+            if (known.outcome() != Outcome.PREVIOUS_SAVE) {
+                return known;
+            }
+            LOGGER.error(
+                    "[{}] the previous save of {} could not be loaded either{}",
+                    ModInfo.MOD_ID,
+                    name,
+                    failure == null ? "; the game does not say why" : "",
+                    failure);
+            return new Unreadable(
+                    known.folder(), known.originals(), Outcome.UNREADABLE_FILE, known.error(), known.time(), null);
+        });
     }
 
     /**
@@ -397,49 +421,80 @@ public final class RescueService {
         if (pending == null || !placed) {
             return;
         }
+        Incident incident = null;
         try {
-            join.save();
-            Incident incident = IncidentRecorder.recordUnreadable(
+            incident = IncidentRecorder.recordUnreadable(
                     context(join, pending.folder(), pending.originals()), pending.outcome(), pending.error());
-            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
-            LOGGER.warn(
-                    "[{}] {} joined with {} (T2). Report: {}",
-                    ModInfo.MOD_ID,
-                    join.name(),
-                    pending.outcome() == Outcome.PREVIOUS_SAVE
-                            ? "the previous save"
-                            : "no saved data (unreadable file)",
-                    pending.folder().resolve("report.txt"));
-            notify(join, incident, shown(join, pending.folder()));
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[{}] could not write the report of {}", ModInfo.MOD_ID, join.name(), e);
         }
+        saveAndPrune(join);
+        if (incident != null) {
+            announce(
+                    join,
+                    incident,
+                    pending.folder(),
+                    join.name() + " joined with "
+                            + (pending.outcome() == Outcome.PREVIOUS_SAVE
+                                    ? "the previous save"
+                                    : "no saved data (unreadable file)")
+                            + " (T2)");
+        }
     }
 
-    static void saveAndPrune(GameJoin join, IncidentStore store) {
+    /** The player is in the world without what was set aside: that is what must be on disk. */
+    static void saveAndPrune(GameJoin join) {
         try {
             join.save();
-            store.prune(join.id(), config.maxIncidentsPerPlayer());
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             // The game saves the player again later, at the latest when they leave.
             LOGGER.error("[{}] {} was rescued, but saving them right away failed", ModInfo.MOD_ID, join.name(), e);
         }
+        try {
+            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("[{}] could not remove the oldest incidents of {}", ModInfo.MOD_ID, join.name(), e);
+        }
     }
 
-    static void notify(GameJoin join, Incident incident, String shown) {
+    /** Tells the log, the player and the operators about a rescue whose reports are written. */
+    static void announce(GameJoin join, Incident incident, Path folder, String line) {
+        LOGGER.warn("[{}] {}. Report: {}", ModInfo.MOD_ID, line, folder.resolve("report.txt"));
         if (config.notifyPlayer()) {
-            join.tellPlayer(incident);
+            send(join, "the message to the player", () -> join.tellPlayer(incident));
         }
+        tellOperators(join, incident, folder);
+    }
+
+    private static void tellOperators(GameJoin join, Incident incident, Path folder) {
         if (config.notifyOperators()) {
-            join.tellOperators(incident, shown, config.commandPermissionLevel());
+            send(
+                    join,
+                    "the message to the operators",
+                    () -> join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel()));
         }
     }
 
-    static String shown(GameJoin join, Path folder) {
+    /**
+     * Sends one message of this join. By then the outcome of the join is settled, and a message that
+     * cannot be sent must not change it. Returns false for such a message.
+     */
+    static boolean send(GameJoin join, String what, Runnable message) {
+        try {
+            message.run();
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[{}] could not send {} about {}", ModInfo.MOD_ID, what, join.name(), e);
+            return false;
+        }
+    }
+
+    /** A path of the world folder as the messages show it. */
+    static String shown(GameJoin join, Path path) {
         return join.worldDirectory()
                 .toAbsolutePath()
                 .normalize()
-                .relativize(folder.toAbsolutePath().normalize())
+                .relativize(path.toAbsolutePath().normalize())
                 .toString()
                 .replace('\\', '/');
     }

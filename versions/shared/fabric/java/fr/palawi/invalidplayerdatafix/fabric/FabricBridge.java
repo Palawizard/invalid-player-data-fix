@@ -2,6 +2,7 @@ package fr.palawi.invalidplayerdatafix.fabric;
 
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
+import fr.palawi.invalidplayerdatafix.core.data.PlayerData;
 import fr.palawi.invalidplayerdatafix.mc.LoaderBridge;
 import fr.palawi.invalidplayerdatafix.mc.MixinOwners;
 import java.nio.file.Path;
@@ -14,6 +15,11 @@ final class FabricBridge implements LoaderBridge, ModResolver {
     @Override
     public String loaderName() {
         return "fabric";
+    }
+
+    @Override
+    public String attachmentContainer() {
+        return PlayerData.FABRIC_ATTACHMENTS;
     }
 
     @Override

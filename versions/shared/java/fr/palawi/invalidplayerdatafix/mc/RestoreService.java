@@ -83,7 +83,15 @@ public final class RestoreService {
             RestoreJoin.recover(root, id, sha(data));
             DataSource written = null;
             if (AtomicFiles.exists(RestoreQueue.file(root, id))) {
-                written = apply(join, data) ? data : null;
+                if (RescueService.isUnreadable(id)) {
+                    LOGGER.warn(
+                            "[{}] the game cannot load the player file of {}; their queued entries wait for the next"
+                                    + " join",
+                            ModInfo.MOD_ID,
+                            join.name());
+                } else if (apply(join, data)) {
+                    written = data;
+                }
             }
             if (AtomicFiles.exists(RestorePending.file(root, id))) {
                 ACTIVE.put(id, new Active(written));
@@ -123,8 +131,25 @@ public final class RestoreService {
                         RescueService.bridge().modVersion()),
                 List.of());
         Optional<RestoreJoin.Prepared> prepared = RestoreJoin.prepare(
-                root, context, current.get(), source.backupFiles(), sha(source), attachmentContainer());
+                root,
+                context,
+                current.get(),
+                source.backupFiles(),
+                sha(source),
+                RescueService.bridge().attachmentContainer(),
+                (item, failure) -> LOGGER.error(
+                        "[{}] could not read entry {} of incident {} of {}; it stays queued",
+                        ModInfo.MOD_ID,
+                        item.entry(),
+                        item.incident(),
+                        join.name(),
+                        failure));
         if (prepared.isEmpty()) {
+            LOGGER.warn(
+                    "[{}] none of the entries queued for {} could be restored now; /playerdatafix show has the reason of"
+                            + " each one that failed",
+                    ModInfo.MOD_ID,
+                    join.name());
             return false;
         }
         try {
@@ -134,7 +159,10 @@ public final class RestoreService {
                 RestoreJoin.abort(root, join.id());
             } catch (IOException | RuntimeException again) {
                 // Without the record, the entries stay set aside in their incident: nothing reached the data.
-                Files.deleteIfExists(RestorePending.file(root, join.id()));
+                Optional<RestorePending> left = RestorePending.read(root, join.id());
+                if (left.isPresent() && !left.get().items().isEmpty()) {
+                    Files.deleteIfExists(RestorePending.file(root, join.id()));
+                }
             }
             throw e;
         }
@@ -153,6 +181,9 @@ public final class RestoreService {
      * by a rescue.
      */
     static void joined(GameJoin join) {
+        if (RescueService.isUnreadable(join.id())) {
+            unknown(join, "the game could not load the player file it was put into");
+        }
         Active active = ACTIVE.remove(join.id());
         if (active != null) {
             finish(join, inWorld(active));
@@ -254,9 +285,6 @@ public final class RestoreService {
             List<RestoreJoin.Drop> refused = new ArrayList<>();
             dropAtFeet(join, delivery.drops(), unread, refused);
             int restored = RestoreJoin.delivered(root(join), join.id(), delivery, unread, refused);
-            if (restored > 0) {
-                join.tellRestored(restored);
-            }
             if (restored + delivery.setAsideAgain() > 0) {
                 LOGGER.warn(
                         "[{}] {} joined with {} restored entr{}, {} set aside again",
@@ -265,6 +293,9 @@ public final class RestoreService {
                         restored,
                         restored == 1 ? "y" : "ies",
                         delivery.setAsideAgain());
+            }
+            if (restored > 0) {
+                RescueService.send(join, "the restore message", () -> join.tellRestored(restored));
             }
             forgetIfDone(join);
         } catch (IOException | RuntimeException e) {
@@ -280,7 +311,7 @@ public final class RestoreService {
             List<RestoreJoin.Drop> refused) {
         int dropped = 0;
         for (RestoreJoin.Drop drop : drops) {
-            switch (join.dropAtFeet(drop.loose().stack(), drop.loose().dataVersion())) {
+            switch (drop(join, drop.loose())) {
                 case DROPPED -> dropped++;
                 case UNREAD -> {
                     unread.add(drop);
@@ -310,6 +341,19 @@ public final class RestoreService {
         }
     }
 
+    /**
+     * A failure here comes from another mod, while the stack enters the world: it may be there. Counted
+     * as refused, since every stack of this join would drop again at the next one otherwise.
+     */
+    private static GameJoin.DropAtFeet drop(GameJoin join, RestorePending.Loose loose) {
+        try {
+            return join.dropAtFeet(loose.stack(), loose.dataVersion());
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[{}] dropping a restored stack of {} failed", ModInfo.MOD_ID, join.name(), e);
+            return GameJoin.DropAtFeet.REFUSED;
+        }
+    }
+
     private static void forgetIfDone(GameJoin join) throws IOException {
         Path root = root(join);
         UUID id = join.id();
@@ -321,7 +365,7 @@ public final class RestoreService {
     /** The SHA-256 of the file the game reads this player from, as it is on disk now. */
     private static String sha(DataSource source) throws IOException {
         Path file = source.backupFiles().get(0);
-        return Files.isRegularFile(file) ? AtomicFiles.sha256(Files.readAllBytes(file)) : "absent";
+        return AtomicFiles.exists(file) ? AtomicFiles.sha256(Files.readAllBytes(file)) : "absent";
     }
 
     private static Path root(GameJoin join) {
@@ -329,14 +373,13 @@ public final class RestoreService {
     }
 
     private static Set<UUID> waiting(Object server, Path world) throws IOException {
-        return WAITING.of(server, () -> WorldFolder.store(world).root());
-    }
-
-    private static String attachmentContainer() {
-        return switch (RescueService.bridge().loaderName()) {
-            case "neoforge" -> "neoforge:attachments";
-            case "fabric" -> "fabric:attachments";
-            default -> "ForgeCaps";
-        };
+        return WAITING.of(
+                server,
+                () -> WorldFolder.store(world).root(),
+                (player, failure) -> LOGGER.error(
+                        "[{}] could not read whether {} has a restore waiting; looking again at the next join",
+                        ModInfo.MOD_ID,
+                        player,
+                        failure));
     }
 }

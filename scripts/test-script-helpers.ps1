@@ -100,6 +100,13 @@ try {
     $missing = @(@('prod-smoke.ps1') + $sourced | Where-Object { $inputs -notcontains (Join-Path $PSScriptRoot $_) })
     Assert-That (($sourced.Count -ge 4) -and ($missing.Count -eq 0)) "the smoke key covers prod-smoke.ps1 and every script it dot-sources (missing: $($missing -join ', '))"
     Assert-That ($inputs -contains (Join-Path (Get-BandDirectory $loader) 'gradle.properties')) "the smoke key covers the band's gradle.properties (loader version)"
+    $wrong = @()
+    foreach ($entry in (Get-VersionMatrix).bands) {
+        $botProfile = Join-Path $ProjectRoot "testmod/join-bot/profiles/$($entry.compileTarget).properties"
+        if (($inputs -notcontains $botProfile) -or ((Get-Content -LiteralPath $botProfile) -notcontains "minecraft=$($entry.compileTarget)")) { $wrong += "$($entry.id): join client profile" }
+        if (($entry.saveFormat.items -notin 'nbt', 'components') -or ($entry.saveFormat.equipment -notin 'slots', 'names') -or ($entry.saveFormat.host -notin 'level.dat', 'playerFile')) { $wrong += "$($entry.id): saveFormat" }
+    }
+    Assert-That ($wrong.Count -eq 0) "every band has a join client profile, covered by the smoke key, and a save format ($($wrong -join '; '))"
 
     $first = Join-Path $dir 'first.txt'
     $second = Join-Path $dir 'second.txt'
@@ -321,7 +328,7 @@ try {
         $fakeHandle = $fakeServer.BeginInvoke()
         try {
             $run = Invoke-NativeCapture -FilePath (Get-JavaExe -Version 21) -Arguments @((Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java'),
-                '--port', "$($listener.LocalEndpoint.Port)", '--protocol', '767', '--name', 'TruncBot', '--timeout-seconds', '20')
+                '--port', "$($listener.LocalEndpoint.Port)", '--profile', (Join-Path $ProjectRoot 'testmod/join-bot/profiles/1.21.1.properties'), '--name', 'TruncBot', '--timeout-seconds', '20')
             $global:LASTEXITCODE = 0
             return $run
         } finally {
@@ -436,9 +443,10 @@ try {
         $serverDir = $dir
         $ProjectRoot = $dir
         $Loader = 'fabric'
-        $band = @{ compileTarget = '1.20.1' }
+        $band = @{ compileTarget = '1.20.1'; saveFormat = @{ items = 'nbt'; equipment = 'slots'; host = 'level.dat' } }
         $calls = @{}
         function Get-LatestLogLength { return 0 }
+        function Get-LogSince { param([int]$Offset) return '' }
         function Start-JoinBot { param([string]$Player, [int]$StaySeconds) return @{ Player = $Player } }
         function Wait-JoinBot {
             param([hashtable]$Bot)
@@ -455,7 +463,7 @@ try {
         $scenario = @($scenarioDefinitions | Where-Object { $_.Setup })[0]
         $cases = @(
             @{ Name = 'refused setup'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; Refused = '.'; Expect = 'refused *' }
-            @{ Name = 'setup login'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; MissingLine = 'logged in'; Expect = '*never logged in while preparing.' }
+            @{ Name = 'setup login'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; MissingLine = 'logged in'; Expect = '* (preparing): * never logged in.' }
             @{ Name = 'refused op'; Run = { Start-Operator -StaySeconds 5 }; Refused = '^op '; Expect = 'refused op OpBot' }
             @{ Name = 'op login'; Run = { Start-Operator -StaySeconds 5 }; MissingLine = 'logged in'; Expect = 'OpBot never logged in.' }
             @{ Name = 'refused save'; Run = { Save-HostDataFixture }; Refused = '^save-all'; Expect = 'refused save-all flush' }

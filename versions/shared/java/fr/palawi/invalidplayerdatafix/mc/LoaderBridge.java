@@ -7,6 +7,9 @@ import java.nio.file.Path;
 public interface LoaderBridge {
     String loaderName();
 
+    /** The key of a player's data under which this loader saves the attachments of mods. */
+    String attachmentContainer();
+
     String loaderVersion();
 
     String modVersion();

@@ -2,6 +2,7 @@ package fr.palawi.invalidplayerdatafix.forge;
 
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
+import fr.palawi.invalidplayerdatafix.core.data.PlayerData;
 import fr.palawi.invalidplayerdatafix.mc.LoaderBridge;
 import fr.palawi.invalidplayerdatafix.mc.MixinOwners;
 import java.nio.file.Files;
@@ -16,6 +17,11 @@ final class ForgeBridge implements LoaderBridge, ModResolver {
     @Override
     public String loaderName() {
         return "forge";
+    }
+
+    @Override
+    public String attachmentContainer() {
+        return PlayerData.FORGE_ATTACHMENTS;
     }
 
     @Override

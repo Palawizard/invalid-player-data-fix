@@ -10,8 +10,9 @@ core/        Pure Java: incident model and store, report rendering, suspect rank
 versions/    One standalone project per band and loader: the loader adapter (entrypoint,
              mod lookup) and what only that loader needs. Shared folders hold the rest
              (ADR-PDR-008): shared/java for every band, shared/<loader>/java for the
-             bands with the same loader API, common-<minecraft>/java for every loader of
-             one Minecraft version (the game calls and most mixins).
+             bands with the same loader API, shared/since-<minecraft>/java and
+             shared/until-<minecraft>/java for a range of Minecraft versions,
+             common-<minecraft>/java for every loader of one version (most mixins).
 testmod/     Dev-only mod that produces the failures the scenarios need, and the headless
              join client of the smoke test (join-bot/). Never published. Each band builds
              its own test mod JAR from common/, common-<minecraft>/ and <minecraft>-<loader>/.
@@ -103,7 +104,7 @@ Checked in December 2026 in the same sources. The hooks only look: none of them 
 | 26.3 | `@Inject` at the `RETURN` of `PlayerList#loadPlayerData(NameAndId)`, for the tag, and at the `HEAD` of `PlayerList#placeNewPlayer`, when the player is loaded | `@Inject` at the `HEAD` of `ProblemReporter.Collector#report(Problem)` |
 | NeoForge (1.21.1, 26.3) | as the band | `@ModifyArg` on the two `Logger#error` overloads of `AttachmentHolder#deserializeAttachments`, which keep the key and the exception of an attachment it skips on a player |
 
-At each load, `OddLoads` asks a few cheap questions: did the game report a problem, are there fewer effects than saved, is the vehicle's type unknown, is there a key of a mod that is not installed? Only a load with a yes is kept in memory (`DropService`), and the search waits until the player is in the world. It compares every unit with what the game made of it: the core walks the units (`core/drops`, `SilentDrops`) and the band answers for the game (`DropProbe`). A key of a missing mod that the game still writes back is left alone, and is not checked again by this process: the installed mods decide it, and they cannot change while it runs.
+At each load, `OddLoads` asks a few cheap questions: did the game report a problem, are there fewer effects than saved, is the vehicle's type unknown, is there a key of a mod that is not installed? Only a load with a yes is kept in memory (`DropService`), and the search waits until the player is in the world. It compares every unit with what the game made of it: the core walks the units (`core/drops`, `SilentDrops`) and the band answers for the game (`DropProbe`, through the `ContainerPlayer` of the loaded player). A key of a missing mod that the game still writes back is left alone, and is not checked again by this process: the installed mods decide it, and they cannot change while it runs.
 
 - The player joined without a rescue: `RescueService#onPlaced`, called when the login handler returns, writes a T4 incident before any save of the player.
 - The player joined through a T1 or T3 rescue: the drops of the placed data join that incident.
@@ -139,7 +140,7 @@ Checked on 2026-11-24 in the same sources, for every Tier A band.
 | 1.21.1 | same constructor | `@Inject` before `PlayerList#getPlayerForLogin(GameProfile, ClientInformation)` in `ServerConfigurationPacketListenerImpl#handleConfigurationFinished`, after the method has moved to the server thread (NeoForge's copy of the guard mixin has the same hook) |
 | 26.3 | same constructor | `@Inject` before `PrepareSpawnTask#spawnPlayer(Connection, CommonListenerCookie)` in `ServerConfigurationPacketListenerImpl#handleConfigurationFinished`, on the server thread and after the duplicate login and `canPlayerLogin` checks (NeoForge's copy of the guard mixin has the same hook). `PrepareSpawnTask$Ready#spawn` reads the player file again through `PlayerList#loadPlayerData`, so it reads the merged data; the first read, in `PrepareSpawnTask#start`, only decides the spawn, which a restore never changes. `start` is not hooked: it can run on a network thread once the code of conduct is accepted, and before the duplicate login check (checked with `javap` on 2026-11-25) |
 
-Permission checks and clickable text differ by version and live in each `common-<minecraft>` folder (`Texts`): `CommandSourceStack#hasPermission(int)` and `new ClickEvent(Action.RUN_COMMAND, ...)` on 1.20.1 and 1.21.1; the `Commands.LEVEL_*` permission checks on `CommandSourceStack#permissions()` and `ClickEvent.RunCommand` on 26.3. Restored stacks with no free slot are decoded with `ItemStack.of(CompoundTag)` (1.20.1) or `ItemStack.CODEC` with `RegistryOps` (1.21.1 and 26.3; on 1.21.1, `ItemStack.parse` would accept a stack that lost a part of its content), and spawned as an `ItemEntity` with no pickup delay at the player's position. The game's item data fixer (`References.ITEM_STACK`) runs on them first, from the data version kept with each stack in `restore-pending.dat`.
+Permission checks and clickable text differ by version and live in `Texts`, one copy for 1.20.1 and 1.21.1 and one for 26.3: `CommandSourceStack#hasPermission(int)` and `new ClickEvent(Action.RUN_COMMAND, ...)` on 1.20.1 and 1.21.1; the `Commands.LEVEL_*` permission checks on `CommandSourceStack#permissions()` and `ClickEvent.RunCommand` on 26.3. Restored stacks with no free slot are decoded with `ItemStack.of(CompoundTag)` (1.20.1) or `ItemStack.CODEC` with `RegistryOps` (1.21.1 and 26.3; on 1.21.1, `ItemStack.parse` would accept a stack that lost a part of its content), and spawned as an `ItemEntity` with no pickup delay at the player's position. The game's item data fixer (`References.ITEM_STACK`) runs on them first, from the data version kept with each stack in `restore-pending.dat`.
 
 ## Restore
 

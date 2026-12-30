@@ -55,7 +55,9 @@ abstract class PlayerDataStorageMixin {
             }
             Optional<Path> previous = RescueService.previousSave(player.getUUID());
             return previous.isPresent() ? NbtIo.readCompressed(previous.get().toFile()) : null;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
+            RescueService.previousSaveFailed(
+                    player.getUUID(), player.getGameProfile().getName(), e);
             return null;
         } finally {
             Timing.stop(player.getUUID(), start);

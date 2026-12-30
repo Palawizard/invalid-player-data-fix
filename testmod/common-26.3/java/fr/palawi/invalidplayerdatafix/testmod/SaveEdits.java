@@ -2,8 +2,6 @@ package fr.palawi.invalidplayerdatafix.testmod;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
-import java.nio.file.Path;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -16,59 +14,21 @@ import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Runs right after the game wrote a player file. The game writes real data first (an item, an
- * effect, a vehicle given through commands), then this only renames ids to a mod that is not
- * installed, which is what removing that mod does to a save.
- */
-public final class SaveMutator {
+/** The changes {@link SaveMutator} makes, written for how this version saves a player. */
+final class SaveEdits {
     private static final Logger LOGGER = LoggerFactory.getLogger("pdrtest");
 
-    private SaveMutator() {}
+    private SaveEdits() {}
 
-    public static void afterSave(String playerName, File playerDir, String uuid) {
-        File file = new File(playerDir, uuid + ".dat");
-        try {
-            boolean rename = TestModes.has(playerName, TestModes.RENAME_ITEM)
-                    || TestModes.has(playerName, TestModes.RENAME_EFFECT)
-                    || TestModes.has(playerName, TestModes.RENAME_VEHICLE)
-                    || TestModes.has(playerName, TestModes.RENAME_NESTED_ITEM)
-                    || TestModes.has(playerName, TestModes.REMOVED_KEY);
-            if (rename) {
-                Path path = file.toPath();
-                CompoundTag root = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-                if (TestModes.has(playerName, TestModes.RENAME_ITEM)) {
-                    renameItem(playerName, root);
-                }
-                if (TestModes.has(playerName, TestModes.RENAME_EFFECT)) {
-                    renameEffects(playerName, root);
-                }
-                if (TestModes.has(playerName, TestModes.RENAME_VEHICLE)) {
-                    renameVehicle(playerName, root);
-                }
-                if (TestModes.has(playerName, TestModes.RENAME_NESTED_ITEM)) {
-                    renameNestedItem(playerName, root);
-                }
-                if (TestModes.has(playerName, TestModes.REMOVED_KEY)) {
-                    addRemovedKey(playerName, root);
-                }
-                NbtIo.writeCompressed(root, path);
-            }
-            if (TestModes.has(playerName, TestModes.TRUNCATE) || TestModes.has(playerName, TestModes.TRUNCATE_BOTH)) {
-                truncate(playerName, file);
-            }
-            if (TestModes.has(playerName, TestModes.TRUNCATE_BOTH)) {
-                truncate(playerName, new File(playerDir, uuid + ".dat_old"));
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("pdrtest: cannot change " + file, e);
-        }
-        if (TestModes.has(playerName, TestModes.REINSTALL_ITEM)) {
-            reinstallItem();
-        }
+    static CompoundTag read(File file) throws IOException {
+        return NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap());
     }
 
-    private static void renameItem(String playerName, CompoundTag root) {
+    static void write(CompoundTag root, File file) throws IOException {
+        NbtIo.writeCompressed(root, file.toPath());
+    }
+
+    static void renameItem(String playerName, CompoundTag root) {
         for (String container : new String[] {"Inventory", "EnderItems"}) {
             ListTag stacks = root.getListOrEmpty(container);
             for (int i = 0; i < stacks.size(); i++) {
@@ -94,7 +54,7 @@ public final class SaveMutator {
         }
     }
 
-    private static void renameNestedItem(String playerName, CompoundTag root) {
+    static void renameNestedItem(String playerName, CompoundTag root) {
         ListTag inventory = root.getListOrEmpty("Inventory");
         for (int i = 0; i < inventory.size(); i++) {
             CompoundTag entry = inventory.getCompoundOrEmpty(i);
@@ -120,7 +80,7 @@ public final class SaveMutator {
         LOGGER.warn("{}{} has no container with an item in slot 17", TestModes.LOG_PREFIX, playerName);
     }
 
-    private static void addRemovedKey(String playerName, CompoundTag root) {
+    static void addRemovedKey(String playerName, CompoundTag root) {
         CompoundTag holder = root;
         if (!TestModes.modDataKey.isEmpty()) {
             holder = root.getCompoundOrEmpty(TestModes.modDataKey);
@@ -134,7 +94,7 @@ public final class SaveMutator {
         LOGGER.info("{}added {} to the data of {}", TestModes.LOG_PREFIX, TestModes.REMOVED_DATA, playerName);
     }
 
-    private static void reinstallItem() {
+    static void reinstallItem() {
         Identifier brick = BuiltInRegistries.ITEM.getKey(Items.BRICK);
         Identifier removed = Identifier.tryParse(TestModes.REMOVED_ITEM);
         ItemReinstaller.alias(
@@ -145,7 +105,7 @@ public final class SaveMutator {
                 ResourceKey.create(Registries.ITEM, removed));
     }
 
-    private static void renameEffects(String playerName, CompoundTag root) {
+    static void renameEffects(String playerName, CompoundTag root) {
         ListTag effects = root.getListOrEmpty("active_effects");
         for (int i = 0; i < effects.size(); i++) {
             effects.getCompoundOrEmpty(i).putString("id", TestModes.REMOVED_EFFECT);
@@ -158,7 +118,7 @@ public final class SaveMutator {
                 TestModes.REMOVED_EFFECT);
     }
 
-    private static void renameVehicle(String playerName, CompoundTag root) {
+    static void renameVehicle(String playerName, CompoundTag root) {
         if (root.getCompound("RootVehicle").isEmpty()) {
             LOGGER.warn("{}{} has no vehicle", TestModes.LOG_PREFIX, playerName);
             return;
@@ -172,19 +132,5 @@ public final class SaveMutator {
                 playerName,
                 before,
                 TestModes.REMOVED_VEHICLE);
-    }
-
-    private static void truncate(String playerName, File file) throws IOException {
-        try (RandomAccessFile handle = new RandomAccessFile(file, "rw")) {
-            long size = handle.length();
-            handle.setLength(size / 2);
-            LOGGER.info(
-                    "{}truncated {} of {} from {} to {} bytes",
-                    TestModes.LOG_PREFIX,
-                    file.getName(),
-                    playerName,
-                    size,
-                    size / 2);
-        }
     }
 }

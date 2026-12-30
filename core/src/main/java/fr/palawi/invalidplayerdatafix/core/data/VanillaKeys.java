@@ -104,10 +104,10 @@ public final class VanillaKeys {
             // persistent data (Entity save patches of Forge 47, 52, 66 and NeoForge 21.1, 26.3), Fabric
             // API attachments (AttachmentTarget of fabric-data-attachment-api-v1)
             "CanUpdate",
-            "ForgeCaps",
+            PlayerData.FORGE_ATTACHMENTS,
             "ForgeData",
-            "fabric:attachments",
-            "neoforge:attachments",
+            PlayerData.FABRIC_ATTACHMENTS,
+            PlayerData.NEOFORGE_ATTACHMENTS,
             "NeoForgeData");
 
     private VanillaKeys() {}

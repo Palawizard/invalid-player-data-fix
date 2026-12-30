@@ -37,10 +37,10 @@ function Get-RconAnswer {
     return $rconAnswers[$Kind] -f [regex]::Escape($Player)
 }
 
-# A shulker box with 12 bricks and 3 diamonds. 1.20.1 writes the content of an item as NBT, later
-# versions as a component, so Get-SetupCommand picks the one of the band.
+# A shulker box with 12 bricks and 3 diamonds, its content as a component and as raw NBT:
+# Get-SetupCommand picks the one of the band.
 $shulkerBox = 'minecraft:shulker_box[minecraft:container=[{slot:0,item:{id:"minecraft:brick",count:12}},{slot:1,item:{id:"minecraft:diamond",count:3}}]]'
-$shulkerBox1201 = 'minecraft:shulker_box{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:brick",Count:12b},{Slot:1b,id:"minecraft:diamond",Count:3b}]}}'
+$shulkerBoxNbt = 'minecraft:shulker_box{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:brick",Count:12b},{Slot:1b,id:"minecraft:diamond",Count:3b}]}}'
 
 $scenarioDefinitions = @(
     @{ Id = 'S1'; Player = 'S1Bot'; Prepare = @('rename-item'); Join = @('');
@@ -68,7 +68,7 @@ $scenarioDefinitions = @(
             @{ Command = 'item replace entity S12Bot armor.chest with minecraft:diamond_chestplate'; Answer = (Get-RconAnswer AnyItem S12Bot) },
             @{ Command = 'item replace entity S12Bot weapon.offhand with minecraft:shield'; Answer = (Get-RconAnswer AnyItem S12Bot) },
             @{ Command = 'item replace entity S12Bot enderchest.0 with minecraft:brick 4'; Answer = (Get-RconAnswer Item S12Bot) },
-            @{ Command = "item replace entity S12Bot container.17 with $shulkerBox"; Command1201 = "item replace entity S12Bot container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box S12Bot) },
+            @{ Command = "item replace entity S12Bot container.17 with $shulkerBox"; NbtCommand = "item replace entity S12Bot container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box S12Bot) },
             @{ Command = 'effect give S12Bot minecraft:speed 600'; Answer = (Get-RconAnswer Effect S12Bot) }) }
     @{ Id = 'S13'; Player = 'S13Bot'; Prepare = @('unreadable-attachment'); Setup = @(); Operator = $true;
         Join = @('unreadable-attachment', 'unreadable-attachment', 'unreadable-attachment', 'unreadable-attachment');
@@ -88,7 +88,7 @@ $scenarioDefinitions = @(
             @{ Command = 'effect give S17Bot minecraft:speed 600'; Answer = (Get-RconAnswer Effect S17Bot) },
             @{ Command = 'execute at S17Bot run summon minecraft:minecart ~ ~ ~'; Answer = (Get-RconAnswer Summon S17Bot) },
             @{ Command = 'execute at S17Bot run ride S17Bot mount @e[type=minecraft:minecart,sort=nearest,limit=1]'; Answer = (Get-RconAnswer Ride S17Bot) },
-            @{ Command = "item replace entity S17Bot container.17 with $shulkerBox"; Command1201 = "item replace entity S17Bot container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box S17Bot) });
+            @{ Command = "item replace entity S17Bot container.17 with $shulkerBox"; NbtCommand = "item replace entity S17Bot container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box S17Bot) });
         Proof = 'renamed the first item inside slot 17 of S17Bot from minecraft:brick[\s\S]*added pdrtest_removed:energy to the data of S17Bot' }
 )
 
@@ -149,15 +149,7 @@ $expectedIncidents = @{
         Report = 'could not join even with the broken parts set aside' }
     'S15/neoforge' = @{ Count = 1; Trigger = 'T3'; Outcome = 'minimal_profile'; Includes = 'section.neoforge:attachments'; Suspect = 'pdrtest'; Message = $playerMessage;
         Report = 'could not join even with the broken parts set aside' }
-    # 1.20.1 keeps the content of an item as it is, so the shulker box loses nothing there.
-    'S17/1.21-1.21.4/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.21-1.21.4/neoforge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.21-1.21.4/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/neoforge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.20-1.20.1/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.20-1.20.1/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.103', 'inv.150', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
+    'S17' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = { Get-RemovedModEntries }; Suspect = 'pdrtest_removed'; Message = $playerMessage }
 }
 
 # SPEC.md scenario S12: the time this mod's hooks take on a normal join, logged when the server
@@ -171,13 +163,22 @@ $normalPathMicros = @()
 $incidentSnapshot = ''
 $scenarioDeadline = $null
 
-function Get-ProtocolVersion {
-    switch ($band.compileTarget) {
-        '1.20.1' { return 763 }
-        '1.21.1' { return 767 }
-        '26.3' { return 777 }
-    }
-    throw "The join bot has no protocol profile for Minecraft $($band.compileTarget)."
+function Get-EquipmentEntry {
+    # The incident entry of an armor or offhand slot.
+    param([ValidateSet('head', 'offhand')][string]$Slot)
+    if ($band.saveFormat.equipment -eq 'names') { return "equip.$Slot" }
+    return @{ head = 'inv.103'; offhand = 'inv.150' }[$Slot]
+}
+
+function Get-RemovedModEntries {
+    # What S17 sets aside. Raw NBT keeps the content of an item as it is, so the shulker box in
+    # slot 17 loses nothing there.
+    if ($band.saveFormat.items -eq 'components') { 'inv.17' }
+    Get-EquipmentEntry head
+    Get-EquipmentEntry offhand
+    'ender.0'
+    if ($Loader -eq 'fabric') { 'key.pdrtest_removed:energy' }
+    'attachment.pdrtest_removed:energy'
 }
 
 function Set-PlayerModes {
@@ -222,19 +223,20 @@ function Wait-ForLog {
 function Start-JoinBot {
     param([string]$Player, [int]$StaySeconds)
     $output = Join-Path $serverDir "bot-$Player.log"
+    $errors = Join-Path $serverDir "bot-$Player.err.log"
     Assert-ScenarioTime
-    $botArgs = @('-cp', 'join-bot', 'JoinBot', '--port', "$ServerPort", '--protocol', "$(Get-ProtocolVersion)", '--name', $Player,
+    $botArgs = @('-cp', 'join-bot', 'JoinBot', '--port', "$ServerPort", '--profile', 'join-bot/profile.properties', '--name', $Player,
         '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120')
     $startArgs = @{
         FilePath               = $javaExe
         ArgumentList           = $botArgs
         WorkingDirectory       = $serverDir
         RedirectStandardOutput = $output
-        RedirectStandardError  = (Join-Path $serverDir "bot-$Player.err.log")
+        RedirectStandardError  = $errors
         PassThru               = $true
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
-    return @{ Process = (Start-Process @startArgs); Output = $output }
+    return @{ Process = (Start-Process @startArgs); Output = $output; Errors = $errors }
 }
 
 function Wait-JoinBot {
@@ -243,6 +245,9 @@ function Wait-JoinBot {
         try { $Bot.Process.Kill() } catch { Write-Host '  could not kill the join bot' }
         throw 'The join bot did not finish within 3 minutes.'
     }
+    # What ended the client before it could join, such as a profile it cannot read, is only there.
+    $errorText = "$(Read-LogText -Path $Bot.Errors)".Trim()
+    if ($errorText) { Write-Host "  join client $($Bot.Output): $errorText" }
     return Read-LogText -Path $Bot.Output
 }
 
@@ -346,9 +351,10 @@ function Test-ScenarioIncidents {
             $problems += "$id $($folder.Name): original/ holds $($originals.Count) file(s), expected $($expected.Originals)."
         }
         if ($expected.Entries) {
+            $expectedEntries = @(if ($expected.Entries -is [scriptblock]) { & $expected.Entries } else { $expected.Entries })
             $entries = @($report.entries | ForEach-Object { $_.id })
-            if ((@($entries | Sort-Object) -join ', ') -ne (@($expected.Entries | Sort-Object) -join ', ')) {
-                $problems += "$id $($folder.Name): set aside [$($entries -join ', ')], expected only [$($expected.Entries -join ', ')]."
+            if ((@($entries | Sort-Object) -join ', ') -ne (@($expectedEntries | Sort-Object) -join ', ')) {
+                $problems += "$id $($folder.Name): set aside [$($entries -join ', ')], expected only [$($expectedEntries -join ', ')]."
             }
             foreach ($entry in $report.entries) {
                 if (-not $entry.payload) { $problems += "$id $($folder.Name): $($entry.id) names no payload file."; continue }
@@ -397,35 +403,45 @@ function Wait-OperatorAfterFailure {
 
 function Get-SetupCommand {
     param([hashtable]$Step)
-    if ($Step.Command1201 -and $band.compileTarget -eq '1.20.1') { return $Step.Command1201 }
+    if ($Step.NbtCommand -and $band.saveFormat.items -eq 'nbt') { return $Step.NbtCommand }
     return $Step.Command
 }
 
-function Invoke-PrepareJoin {
-    param([hashtable]$Scenario, [string]$Modes, [bool]$RunSetup)
-    $player = $Scenario.Player
-    Set-PlayerModes -Player $player -Modes $Modes
+function Invoke-WithJoinBot {
+    # One whole join: the client enters, -Action runs while it is in (it gets the log offset of the
+    # join), and the client leaves by itself. The game announces that a player left and saves them
+    # in one go on the server thread, which also runs the RCON commands: an answer after that line
+    # means they are saved.
+    param([string]$Id, [string]$Player, [string]$Modes, [int]$StaySeconds = 8, [scriptblock]$Action)
+    Set-PlayerModes -Player $Player -Modes $Modes
     $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player $player -StaySeconds 8
+    $bot = Start-JoinBot -Player $Player -StaySeconds $StaySeconds
     try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "$player\[[^\]]*\] logged in")) { throw "$($Scenario.Id): $player never logged in while preparing." }
-        if ($RunSetup) {
-            foreach ($step in $Scenario.Setup) {
-                $command = Get-SetupCommand -Step $step
-                $answer = Invoke-RconCommand -Command $command -Pattern $step.Answer
-                Write-Host "  $($Scenario.Id) rcon> $command -> $($answer.Trim())"
-            }
-        }
+        if (-not (Wait-ForLog -Offset $offset -Pattern "$Player\[[^\]]*\] logged in")) { throw "${Id}: $Player never logged in." }
+        $result = & $Action $offset
     } catch {
         $failure = $_
         Wait-JoinBotAfterFailure -Bot $bot
         throw $failure
     }
     $output = Wait-JoinBot -Bot $bot
-    if ($output -notmatch 'left after staying') { throw "$($Scenario.Id): $player could not stay while preparing: $output" }
-    if (-not (Wait-ForLog -Offset $offset -Pattern "$player left the game")) { throw "$($Scenario.Id): $player never left." }
-    Start-Sleep -Seconds 2
-    return $offset
+    if ($output -notmatch 'left after staying') { throw "${Id}: $Player could not stay: $output" }
+    if (-not (Wait-ForLog -Offset $offset -Pattern "$Player left the game")) { throw "${Id}: $Player never left." }
+    Invoke-RconCommand -Command 'list' -Pattern 'players online' | Out-Null
+    return @{ Offset = $offset; Output = $output; Log = (Get-LogSince -Offset $offset); Result = $result }
+}
+
+function Invoke-PrepareJoin {
+    param([hashtable]$Scenario, [string]$Modes, [bool]$RunSetup)
+    $join = Invoke-WithJoinBot -Id "$($Scenario.Id) (preparing)" -Player $Scenario.Player -Modes $Modes -Action {
+        if (-not $RunSetup) { return }
+        foreach ($step in $Scenario.Setup) {
+            $command = Get-SetupCommand -Step $step
+            $answer = Invoke-RconCommand -Command $command -Pattern $step.Answer
+            Write-Host "  $($Scenario.Id) rcon> $command -> $($answer.Trim())"
+        }
+    }
+    return $join.Offset
 }
 
 function Get-PlayerPosition {
@@ -512,21 +528,13 @@ function Start-Operator {
 function Save-HostDataFixture {
     # SPEC.md scenario S8 fixture: a level.dat whose Data.Player holds the test attachment, written
     # by the game's own save while the test mod's host-data mode makes S8Bot the host player
-    # (Fabric 1.20.1 and 1.21.1 only; on 26.3 the host data is a player file).
-    if ($Loader -ne 'fabric' -or @('1.20.1', '1.21.1') -notcontains $band.compileTarget) { return 'S8 fixture: not on this band' }
-    Set-PlayerModes -Player 'S8Bot' -Modes 'host-data'
-    $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player 'S8Bot' -StaySeconds 10
-    try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "S8Bot\[[^\]]*\] logged in")) { throw 'S8Bot never logged in.' }
+    # (Fabric only, and only where the host is in level.dat rather than in a player file).
+    if ($Loader -ne 'fabric' -or $band.saveFormat.host -ne 'level.dat') { return 'S8 fixture: not on this band' }
+    Invoke-WithJoinBot -Id 'S8' -Player 'S8Bot' -Modes 'host-data' -StaySeconds 10 -Action {
+        param([int]$JoinOffset)
         Invoke-RconCommand -Command 'save-all flush' -Pattern (Get-RconAnswer Save) | Out-Null
-        if (-not (Wait-ForLog -Offset $offset -Pattern 'wrote the data of S8Bot as the host player')) { throw 'S8: the test mod did not write the host data.' }
-    } catch {
-        $failure = $_
-        Wait-JoinBotAfterFailure -Bot $bot
-        throw $failure
-    }
-    Wait-JoinBot -Bot $bot | Out-Null
+        if (-not (Wait-ForLog -Offset $JoinOffset -Pattern 'wrote the data of S8Bot as the host player')) { throw 'S8: the test mod did not write the host data.' }
+    } | Out-Null
     $target = Join-Path $ProjectRoot "build/prod-smoke/fixtures/$BandId-$Loader/S8"
     New-Item -ItemType Directory -Path $target -Force | Out-Null
     foreach ($name in 'level.dat', 'level.dat_old') {
@@ -599,11 +607,14 @@ function Invoke-DisabledCheck {
 
 function Install-JoinBot {
     # Compiled once per run instead of once per join by the single-file source launcher.
+    $botProfile = Join-Path $ProjectRoot "testmod/join-bot/profiles/$($band.compileTarget).properties"
+    if (-not (Test-Path -LiteralPath $botProfile)) { throw "The join bot has no profile for Minecraft $($band.compileTarget)." }
     $botDir = Join-Path $serverDir 'join-bot'
     if (Test-Path -LiteralPath $botDir) { Remove-Item -LiteralPath $botDir -Recurse -Force }
     $javac = Join-Path (Split-Path -Parent $javaExe) $(if ($OnWindows) { 'javac.exe' } else { 'javac' })
     & $javac -d $botDir (Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java')
     if ($LASTEXITCODE -ne 0) { throw "javac failed on the join bot (exit code $LASTEXITCODE)." }
+    Copy-Item -LiteralPath $botProfile -Destination (Join-Path $botDir 'profile.properties')
 }
 
 function Invoke-SmokeScenarios {

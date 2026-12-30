@@ -1,11 +1,11 @@
 # More checks of what the game drops while it loads a player (SPEC.md section 2, Silent drops),
 # dot-sourced by prod-smoke.ps1 after smoke-scenarios.ps1 and smoke-restore.ps1.
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
-# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-RconCommand, Get-RconAnswer,
-# Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Wait-JoinBotAfterFailure, Wait-ForLog,
-# Get-LatestLogLength, Get-LogSince, Get-PlayerIncidents, Get-PlayerDataFolder, Get-OfflineUuid,
-# Get-PlayerPosition, $shulkerBox, $shulkerBox1201; from smoke-restore.ps1: Invoke-RestoreJoin,
-# Get-IncidentReport, Get-EntryStatus; from smoke-recurring.ps1: Get-RecurringKey.
+# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-WithJoinBot, Invoke-RconCommand,
+# Get-RconAnswer, Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Get-LogSince, Get-PlayerIncidents,
+# Get-PlayerDataFolder, Get-OfflineUuid, Get-PlayerPosition, Get-EquipmentEntry, $shulkerBox,
+# $shulkerBoxNbt; from smoke-restore.ps1: Invoke-RestoreJoin, Get-IncidentReport, Get-EntryStatus;
+# from smoke-recurring.ps1: Get-RecurringKey.
 
 function Invoke-OlderDataCheck {
     # The player file of a 1.20.1 server, with an item of a removed mod in slot 17: the game
@@ -32,7 +32,7 @@ function Invoke-UnwritableIncidentCheck {
     $player = 'BlockedBot'
     $scenario = @{ Id = 'unwritable incident'; Player = $player; Setup = @(
             @{ Command = "item replace entity $player container.16 with minecraft:brick 12"; Answer = (Get-RconAnswer Item $player) },
-            @{ Command = "item replace entity $player container.17 with $shulkerBox"; Command1201 = "item replace entity $player container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box $player) }) }
+            @{ Command = "item replace entity $player container.17 with $shulkerBox"; NbtCommand = "item replace entity $player container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box $player) }) }
     Invoke-PrepareJoin -Scenario $scenario -Modes 'rename-item,rename-nested-item' -RunSetup $true | Out-Null
     $blocker = Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $player)"
     [System.IO.File]::WriteAllText($blocker, 'not a folder')
@@ -44,7 +44,7 @@ function Invoke-UnwritableIncidentCheck {
     if ($join.Output.Contains('invalidplayerdatafix.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
     if ($join.Log -notmatch "could not set aside the data the game dropped while loading $player") { throw 'unwritable incident: the log does not say that nothing was set aside.' }
     $slots = @('inv.16')
-    if ($band.compileTarget -ne '1.20.1') { $slots += 'inv.17' }
+    if ($band.saveFormat.items -eq 'components') { $slots += 'inv.17' }
     foreach ($slot in $slots) {
         if ($join.Log -notmatch "lost $([regex]::Escape($slot)) of ${player}: .*pdrtest_removed:brass_ingot") { throw "unwritable incident: the log does not hold the data lost from $slot." }
     }
@@ -81,11 +81,7 @@ function Invoke-FullInventoryJoin {
     # S17Bot joins and gets a full inventory. Returns slot 17 as it was before, and the items on the ground.
     param([bool]$Fill)
     $player = 'S17Bot'
-    Set-PlayerModes -Player $player -Modes ''
-    $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player $player -StaySeconds 8
-    try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "$player\[[^\]]*\] logged in")) { throw "S17: $player never logged in." }
+    $join = Invoke-WithJoinBot -Id 'S17' -Player $player -Modes '' -Action {
         Start-Sleep -Seconds 1
         $slot = (Invoke-RconCommand -Command "data get entity $player Inventory[{Slot:17b}]").Trim()
         # Selectors want a point in every locale.
@@ -93,7 +89,7 @@ function Invoke-FullInventoryJoin {
         $x, $y, $z = $at.X, $at.Y, $at.Z | ForEach-Object { $_.ToString([Globalization.CultureInfo]::InvariantCulture) }
         $dropped = @{}
         $content = @{ 'minecraft:brick' = ''; 'minecraft:shulker_box' = '' }
-        if ($band.compileTarget -ne '1.20.1') {
+        if ($band.saveFormat.items -eq 'components') {
             $content['minecraft:shulker_box'] = ',components:{"minecraft:container":[{slot:0,item:{id:"minecraft:brick",count:12}},{slot:1,item:{id:"minecraft:diamond",count:3}}]}'
         }
         foreach ($item in 'minecraft:brick', 'minecraft:shulker_box') {
@@ -109,26 +105,19 @@ function Invoke-FullInventoryJoin {
             # 36 stacks fill what is left of the main inventory; the rest lands on the ground.
             Invoke-RconCommand -Command "give $player minecraft:dirt 2304" -Pattern "^Gave 2304 \[Dirt\] to $player" | Out-Null
         }
-    } catch {
-        $failure = $_
-        Wait-JoinBotAfterFailure -Bot $bot
-        throw $failure
+        @{ Slot = $slot; Dropped = $dropped }
     }
-    $output = Wait-JoinBot -Bot $bot
-    if ($output -notmatch 'left after staying') { throw "S17: $player could not stay: $output" }
-    Wait-ForLog -Offset $offset -Pattern "$player left the game" | Out-Null
-    Start-Sleep -Seconds 2
-    return @{ Slot = $slot; Dropped = $dropped; Log = (Get-LogSince -Offset $offset) }
+    return @{ Slot = $join.Result.Slot; Dropped = $join.Result.Dropped; Log = $join.Log }
 }
 
 function Invoke-DropAtFeetCheck {
-    # What S17 set aside, once the item exists again. The slot of the shulker box must be empty on
-    # 1.21.1 and 26.3, or the restore would make a second one; 1.20.1 lost nothing of it. Its
-    # content must come back whole.
+    # What S17 set aside, once the item exists again. Where items have components, the slot of the
+    # shulker box must be empty, or the restore would make a second one; raw NBT lost nothing of
+    # it. Its content must come back whole.
     $player = 'S17Bot'
     $incident = @(Get-PlayerIncidents -Player $player)[0]
-    $boxAside = $band.compileTarget -ne '1.20.1'
-    $entries = @($(if ($band.compileTarget -eq '26.3') { 'equip.offhand' } else { 'inv.150' }))
+    $boxAside = $band.saveFormat.items -eq 'components'
+    $entries = @(Get-EquipmentEntry offhand)
     if ($boxAside) { $entries += 'inv.17' }
     $before = Invoke-FullInventoryJoin -Fill $true
     if (($before.Slot -match 'shulker_box') -eq $boxAside) { throw "S17: slot 17 holds the wrong thing after the join: $($before.Slot)" }

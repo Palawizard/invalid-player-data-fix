@@ -9,10 +9,10 @@ import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.incident.Outcome;
 import fr.palawi.invalidplayerdatafix.core.incident.QuarantineEntry;
 import fr.palawi.invalidplayerdatafix.core.incident.Trigger;
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.nbt.Snbt;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -148,16 +149,19 @@ public final class RestoreJoin {
                 root,
                 player,
                 pending.get().items().stream().map(RestorePending.Item::entry).toList());
+        // Settled before the backup is touched: the entries are queued again, and a record left behind
+        // by a failure there would count them as restored once the data has changed.
+        pending.get().settled(pending.get().carry()).write(root, player);
         keptInTheData(
                 root, player, pending.get().backup(), "the restore never reached the data, so this value stayed there");
-        pending.get().settled(pending.get().carry()).write(root, player);
     }
 
     /**
      * Puts the queued entries into {@code current}. The source files are backed up first into a
      * new incident, which also keeps the values the restore replaced; without that backup nothing
      * changes. Entries that cannot go back are marked {@code restore_failed} at once. Returns empty
-     * when no entry goes into the data.
+     * when no entry goes into the data. An entry whose files cannot be read is handed to {@code
+     * unread} and stays queued.
      *
      * @param currentSha the SHA-256 of the player file as it is now, before the merged data
      */
@@ -167,7 +171,8 @@ public final class RestoreJoin {
             NbtCompound current,
             List<Path> sourceFiles,
             String currentSha,
-            String attachmentContainer)
+            String attachmentContainer,
+            BiConsumer<RestoreQueue.Item, IOException> unread)
             throws IOException {
         UUID player = context.playerId();
         List<RestoreQueue.Item> queue = RestoreQueue.read(root, player);
@@ -177,14 +182,21 @@ public final class RestoreJoin {
         Map<String, RestoreQueue.Item> byKey = new LinkedHashMap<>();
         List<RestoreMerge.Piece> pieces = new ArrayList<>();
         Map<RestoreQueue.Item, String> failed = new LinkedHashMap<>();
+        List<RestoreQueue.Item> handled = new ArrayList<>(queue);
         for (RestoreQueue.Item item : queue) {
-            Optional<IncidentFiles.Entry> entry = entry(root, player, item);
-            if (entry.isPresent() && !entry.get().status().restorable()) {
+            Optional<RestoreMerge.Piece> piece;
+            try {
+                Optional<IncidentFiles.Entry> entry = entry(root, player, item);
+                if (entry.isPresent() && !entry.get().status().restorable()) {
+                    continue;
+                }
+                Path folder = root.resolve(player.toString()).resolve(item.incident());
+                piece = entry.isPresent() ? IncidentFiles.piece(folder, entry.get()) : Optional.empty();
+            } catch (IOException e) {
+                handled.remove(item);
+                unread.accept(item, e);
                 continue;
             }
-            Path folder = root.resolve(player.toString()).resolve(item.incident());
-            Optional<RestoreMerge.Piece> piece =
-                    entry.isPresent() ? IncidentFiles.piece(folder, entry.get()) : Optional.empty();
             if (piece.isEmpty()) {
                 failed.put(item, "its payload file is missing");
                 continue;
@@ -200,7 +212,7 @@ public final class RestoreJoin {
             Restorer.mark(root, player, e.getKey(), EntryStatus.RESTORE_FAILED, e.getValue());
         }
         if (merged.applied().isEmpty()) {
-            RestoreQueue.remove(root, player, queue);
+            RestoreQueue.remove(root, player, handled);
             return Optional.empty();
         }
 
@@ -222,7 +234,7 @@ public final class RestoreJoin {
                 RestorePending.read(root, player).map(RestorePending::carry).orElse(List.of());
         // Out of the queue first: if the record cannot be written, the entries are still set aside
         // in their incident, and only the queue line is lost.
-        RestoreQueue.remove(root, player, queue);
+        RestoreQueue.remove(root, player, handled);
         new RestorePending(backup.getFileName().toString(), currentSha, items, carry).write(root, player);
         return Optional.of(
                 new Prepared(merged.data(), applied.size(), merged.replaced().size(), backup));
@@ -258,11 +270,11 @@ public final class RestoreJoin {
             for (RestorePending.Item item : p.items()) {
                 Restorer.mark(root, player, item.entry(), EntryStatus.RESTORE_FAILED, end.failure());
             }
+            p.settled(p.carry()).write(root, player);
             if (!p.items().isEmpty()) {
                 keptInTheData(
                         root, player, p.backup(), "the data was put back as it was, so this value is there again");
             }
-            p.settled(p.carry()).write(root, player);
             return Delivery.NOTHING;
         }
         List<Drop> drops = new ArrayList<>();
@@ -327,13 +339,28 @@ public final class RestoreJoin {
                 left.add(drop.loose());
             }
         }
+        IOException unmarked = null;
         for (RestoreQueue.Item entry : failed) {
-            Restorer.mark(
-                    root,
-                    player,
-                    entry,
-                    EntryStatus.RESTORE_FAILED,
-                    "the game could not read it, so it was not dropped");
+            try {
+                Restorer.mark(
+                        root,
+                        player,
+                        entry,
+                        EntryStatus.RESTORE_FAILED,
+                        "the game could not read it, so it was not dropped");
+            } catch (IOException e) {
+                // Still marked as restored: its stacks stay in the record for the next join.
+                unread.stream().filter(drop -> entry.equals(drop.entry())).forEach(drop -> left.add(drop.loose()));
+                unmarked = e;
+            }
+        }
+        // Before anything else can fail: the stacks that did drop must not drop again.
+        Optional<RestorePending> pending = RestorePending.read(root, player);
+        if (pending.isPresent() && pending.get().items().isEmpty()) {
+            pending.get().settled(left).write(root, player);
+        }
+        if (unmarked != null) {
+            throw unmarked;
         }
         Set<RestoreQueue.Item> unsure = refused.stream()
                 .flatMap(drop -> drop.loose().entry().stream())
@@ -351,10 +378,6 @@ public final class RestoreJoin {
                 .distinct()
                 .filter(entry -> count(unread, entry) + count(refused, entry) == count(delivery.drops(), entry))
                 .count();
-        Optional<RestorePending> pending = RestorePending.read(root, player);
-        if (pending.isPresent() && pending.get().items().isEmpty()) {
-            pending.get().settled(left).write(root, player);
-        }
         return delivery.restored() - failed.size() - (int) notGiven;
     }
 
@@ -371,7 +394,7 @@ public final class RestoreJoin {
             return;
         }
         Path folder = root.resolve(player.toString()).resolve(backup);
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!AtomicFiles.exists(folder.resolve("report.json"))) {
             return;
         }
         Map<String, EntryStatus> statuses = new LinkedHashMap<>();
@@ -393,7 +416,7 @@ public final class RestoreJoin {
             return Optional.empty();
         }
         Path folder = root.resolve(player.toString()).resolve(item.incident());
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!AtomicFiles.exists(folder.resolve("report.json"))) {
             return Optional.empty();
         }
         return IncidentFiles.read(folder).entries().stream()

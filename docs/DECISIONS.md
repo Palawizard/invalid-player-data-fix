@@ -142,6 +142,8 @@ Status: Accepted.
 
 The production-JAR smoke test joins real players through `testmod/join-bot/JoinBot.java`, a small protocol client written for this project. It runs with the JDK's single-file source launcher (`java JoinBot.java`), has no dependency and is never part of a mod JAR (`check-release-artifacts.ps1` refuses any test file in a release JAR). It logs in to an offline-mode server as a vanilla client, goes through the configuration phase where the version has one, answers keep-alives, pings, teleports and chunk batches, stays as long as asked, and reports how the join ended. Its packet layouts come from each version's decompiled sources, and its packet ids from the decompiled sources (1.20.1) or the server's own `--reports` packet list (1.21.1, 26.3), one profile per protocol: 763 (1.20.1), 767 (1.21.1) and 777 (26.3). A new band adds a profile. The client is pinned by the repository itself: its version is the commit.
 
+Amended on 2026-12-30: the packet ids and layout switches of each version are data, in `testmod/join-bot/profiles/<minecraft>.properties`, and the client is given a profile (`--profile`) instead of a protocol number. A new band adds a file and leaves the client's code alone, unless its packets have a new layout.
+
 Checked on 2026-11-13: the client joined and stayed on the real dedicated server of all eight Tier A band and loader pairs (Forge and Fabric 1.20.1; Forge, Fabric and NeoForge 1.21.1 and 26.3), with network compression on.
 
 Amended on 2026-11-16: the client also reports its position after each teleport and then every second, and on 26.3 it ends each of those client ticks with `ServerboundClientTickEndPacket`. Without the report, 1.20.1 and 1.21.1 keep tracking a teleported player at its join position, so the destination does not stay loaded; on 26.3 a second position packet in one client tick disconnects the client. The same change was first made in the copy of this client kept by Chunk Pruner. The smoke test checks it on every band by teleporting the client 1000 blocks away and filling blocks under it ([TESTING.md](TESTING.md)).
@@ -174,6 +176,15 @@ Code that is the same for several bands is compiled into each of them from share
 
 A mixin that differs on one loader of a version lives in that band's folder and replaces the shared one in the band's mixin config: NeoForge builds its login cookie with `createCookie(ClientInformation, ConnectionType)`. The shared folders are formatted by `versions/build.gradle` (`core/gradlew -p versions spotlessCheck`).
 
+Amended on 2026-12-30, before more bands are added: a fourth kind of shared folder, for a range of Minecraft versions. `versions/shared/since-<minecraft>/java` is compiled into every band whose `minecraft_version` is that version or a later one, and `versions/shared/until-<minecraft>/java` into every band up to that version. `versions/shared/band.gradle` picks them from their names, so a new band needs no list. A folder is named after the compile targets it was built on; when a band in between turns out to be on the other side, the folder is renamed.
+
+- What a join and the look at a loaded player do on every version is in `versions/shared/java` (`ServerJoin`, `LoadCheck`, `ContainerPlayer`), and calls the game through two small classes with one copy per range or version: `GameCalls` (calls that only changed name) and `SavedParts` (how a saved stack or effect is read back).
+- The loader bridge names the key under which its loader saves attachments (`LoaderBridge#attachmentContainer`), so the restore no longer lists the loaders.
+- `CommandsMixin`, `ConnectionAccess` and `PlayerListAccess` are the same on every version and moved from `common-<minecraft>` to `versions/shared/java`. The host data source (`HostData`) and `Texts` are in `versions/shared/until-1.21.1/java`: 26.3 keeps the host in a player file and has other methods for clickable text.
+- The rescue classes of `versions/shared/java` that name no Minecraft class are also compiled for the core tests (source set `game` in `core/build.gradle`, which lists them).
+- The Fabric bands share their plugin repositories in `versions/shared/fabric-plugins.gradle`.
+- The test mod follows the same split: `SaveMutator` in `testmod/common` decides what runs after a save, and `SaveEdits` in each `testmod/common-<minecraft>` changes the data.
+
 Why: the code of the three loaders of a Minecraft version calls the same game methods, and the orchestration calls none. One copy per version keeps the bands from drifting apart. A shared folder still compiles against each band's own game and loader, so a difference shows up as a build failure of that band.
 
 ## ADR-PDR-009: Plain Mixin injectors, no MixinExtras
@@ -188,7 +199,7 @@ The mod uses only Mixin's own injectors and accessors: `@Inject` (with `cancella
 
 Amended on 2026-11-24: a cancellable `@Inject` at the head of `Connection#send` and two `@Inject` before and after the placement call of the login handler hold the packets of a placement until it worked, so the client never sees a failed one (ADR-PDR-012).
 
-On Forge 1.20.1, which runs on SRG names, the mixin annotation processor of MixinGradle 0.7.38 (`org.spongepowered:mixin:0.8.5:processor`) writes `playerdatarescue.refmap.json` from the Mojang names in the source. The other bands run on Mojang names (Forge 1.21.1 since ADR-PDR-007) or are remapped by Loom, and need no refmap.
+On Forge 1.20.1, which runs on SRG names, the mixin annotation processor of MixinGradle 0.7.38 (`org.spongepowered:mixin:0.8.5:processor`) writes `invalidplayerdatafix.refmap.json` from the Mojang names in the source. The other bands run on Mojang names (Forge 1.21.1 since ADR-PDR-007) or are remapped by Loom, and need no refmap.
 
 Why: an injection inside the catch wraps the whole placement, whatever throws in it, without changing the call itself, so it does not conflict with other mods that redirect or wrap `placeNewPlayer`. A `@Redirect` of that call would. `CAPTURE_FAILHARD` makes a changed local layout fail when the class loads, which the production-JAR smoke test of every band would show, rather than skip the guard.
 

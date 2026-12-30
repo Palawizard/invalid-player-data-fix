@@ -21,9 +21,23 @@ java {
 }
 
 // Shared code (ADR-PDR-008): every band (shared/java), the bands whose loader API matches
-// (shared/<shared_loader>/java, when the band sets shared_loader), and every loader of this
-// Minecraft version (common-<minecraft>/java). It is formatted by versions/build.gradle
-// (core/gradlew -p versions spotlessCheck).
+// (shared/<shared_loader>/java, when the band sets shared_loader), the bands on one side of a
+// change of the game (shared/since-<version>/java and shared/until-<version>/java, both
+// inclusive), and every loader of this Minecraft version (common-<minecraft>/java). It is
+// formatted by versions/build.gradle (core/gradlew -p versions spotlessCheck).
+def compareVersions = { String left, String right ->
+    def (a, b) = [left, right].collect { it.tokenize('.')*.toInteger() }
+    (0..<Math.max(a.size(), b.size())).findResult(0) { i -> ((a[i] ?: 0) <=> (b[i] ?: 0)) ?: null }
+}
+def rangeFolders = rootProject.file('../shared').listFiles().toList().sort().findAll { folder ->
+    def range = folder.name =~ /^(since|until)-([\d.]+)$/
+    if (!range) {
+        return false
+    }
+    def order = compareVersions(project.minecraft_version, range[0][2])
+    range[0][1] == 'since' ? order >= 0 : order <= 0
+}
+
 sourceSets {
     main {
         java.srcDir rootProject.file('../../core/src/main/java')
@@ -31,6 +45,7 @@ sourceSets {
         if (project.findProperty('shared_loader')) {
             java.srcDir rootProject.file("../shared/${project.shared_loader}/java")
         }
+        rangeFolders.each { java.srcDir new File(it, 'java') }
         java.srcDir rootProject.file("../common-${project.minecraft_version}/java")
         resources.srcDir rootProject.file('../shared/resources')
     }

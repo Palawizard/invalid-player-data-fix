@@ -2,8 +2,8 @@ package fr.palawi.invalidplayerdatafix.core.restore;
 
 import fr.palawi.invalidplayerdatafix.core.incident.EntryStatus;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -91,12 +91,12 @@ public final class Restorer {
     }
 
     /** The folder of {@code incident}, refused unless it is a real incident of this player. */
-    public static Path incidentFolder(Path root, UUID player, String incident) {
+    public static Path incidentFolder(Path root, UUID player, String incident) throws IOException {
         if (!incident.matches(INCIDENT_NAME)) {
             throw new IllegalArgumentException("no incident " + incident);
         }
         Path folder = root.resolve(player.toString()).resolve(incident);
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!IncidentFiles.isIncident(folder)) {
             throw new IllegalArgumentException("no incident " + incident + " for this player");
         }
         return folder;
@@ -113,7 +113,7 @@ public final class Restorer {
             return;
         }
         Path folder = root.resolve(player.toString()).resolve(item.incident());
-        if (Files.isDirectory(folder)) {
+        if (AtomicFiles.exists(folder)) {
             IncidentFiles.setStatus(
                     folder, Map.of(item.entry(), status), reason == null ? Map.of() : Map.of(item.entry(), reason));
         }
@@ -122,8 +122,7 @@ public final class Restorer {
     /** Adds {@code note} to the reason of one entry and keeps its status. */
     static void note(Path root, UUID player, RestoreQueue.Item item, String note) throws IOException {
         if (!isIncidentName(item.incident())
-                || !Files.isRegularFile(
-                        root.resolve(player.toString()).resolve(item.incident()).resolve("report.json"))) {
+                || !IncidentFiles.isIncident(root.resolve(player.toString()).resolve(item.incident()))) {
             return;
         }
         for (IncidentFiles.Entry entry : chosen(root, player, item.incident(), "all", status -> true)) {

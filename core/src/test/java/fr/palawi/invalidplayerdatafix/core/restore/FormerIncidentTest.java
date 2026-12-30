@@ -73,7 +73,10 @@ class FormerIncidentTest {
                         data,
                         List.of(playerFile),
                         AtomicFiles.sha256(Files.readAllBytes(playerFile)),
-                        "fabric:attachments")
+                        "fabric:attachments",
+                        (item, failure) -> {
+                            throw new AssertionError(failure);
+                        })
                 .orElseThrow()
                 .data();
         RestoreJoin.afterJoin(root, PLAYER, RestoreJoin.End.joined());

@@ -2,11 +2,11 @@ package fr.palawi.invalidplayerdatafix.mc;
 
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.recurring.RecurringIssues;
 import fr.palawi.invalidplayerdatafix.core.rescue.RescueResult;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
@@ -119,12 +119,7 @@ final class RecurringService {
             if (told.contains(issue.key())) {
                 continue;
             }
-            String file = join.worldDirectory()
-                    .toAbsolutePath()
-                    .normalize()
-                    .relativize(issue.file().toAbsolutePath().normalize())
-                    .toString()
-                    .replace('\\', '/');
+            String file = RescueService.shown(join, issue.file());
             if (join.tellOperatorsRecurring(issue, file, RescueService.config().commandPermissionLevel()) > 0) {
                 told.add(issue.key());
             }
@@ -138,25 +133,36 @@ final class RecurringService {
     private static Set<UUID> concerned(GameJoin join) throws IOException {
         State state = STATES.computeIfAbsent(join.server(), s -> new State());
         Path world = key(join.worldDirectory());
-        Set<UUID> players = state.concerned.get(world);
-        if (players == null) {
-            players = new HashSet<>();
-            Path root = WorldFolder.store(world).root();
-            for (UUID player : IncidentFiles.players(root)) {
-                if (Files.isRegularFile(root.resolve(player.toString()).resolve(RecurringIssues.STREAKS))) {
+        Set<UUID> known = state.concerned.get(world);
+        if (known != null) {
+            return known;
+        }
+        Set<UUID> players = new HashSet<>();
+        Path root = WorldFolder.store(world).root();
+        // A player whose folder cannot be read counts as concerned: their joins look at the files.
+        for (UUID player : IncidentFiles.players(root, (unread, failure) -> unreadable(players, unread, failure))) {
+            try {
+                if (AtomicFiles.exists(root.resolve(player.toString()).resolve(RecurringIssues.STREAKS))) {
                     players.add(player);
                 }
+            } catch (IOException e) {
+                unreadable(players, player, e);
             }
-            RecurringIssues issues = issues(world);
-            for (RecurringIssues.Issue issue : issues.all()) {
-                players.addAll(issue.players().keySet());
-            }
-            for (Path file : issues.unreadable()) {
-                LOGGER.warn("[{}] the recurring issue record {} cannot be read; it is left out", ModInfo.MOD_ID, file);
-            }
-            state.concerned.put(world, players);
         }
+        RecurringIssues issues = issues(world);
+        for (RecurringIssues.Issue issue : issues.all()) {
+            players.addAll(issue.players().keySet());
+        }
+        for (Path file : issues.unreadable()) {
+            LOGGER.warn("[{}] the recurring issue record {} cannot be read; it is left out", ModInfo.MOD_ID, file);
+        }
+        state.concerned.put(world, players);
         return players;
+    }
+
+    private static void unreadable(Set<UUID> concerned, UUID player, IOException failure) {
+        concerned.add(player);
+        LOGGER.warn("[{}] could not read the failed joins of {}", ModInfo.MOD_ID, player, failure);
     }
 
     private static Path key(Path world) {

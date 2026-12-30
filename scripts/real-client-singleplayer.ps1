@@ -162,8 +162,7 @@ if ($incidents.Count -ne 1) {
     if ($entries.Count -ne 1 -or $entries[0] -ne $entryId) { $failures += "rescue: set aside [$($entries -join ', ')], expected only $entryId." }
     elseif (-not $report.entries[0].payload -or -not (Test-Path -LiteralPath (Join-Path $folder $report.entries[0].payload))) { $failures += 'rescue: no payload file for the attachment.' }
     if (@($report.suspects | ForEach-Object { $_.modId }) -notcontains 'pdrtest') { $failures += 'rescue: pdrtest is not a suspect.' }
-    # 1.20.1 and 1.21.1 keep the host data in level.dat; 26.3 keeps it in the host's player file.
-    $hostFile = if ($band.compileTarget -eq '26.3') { '^[0-9a-f-]{36}\.dat' } else { '^level\.dat' }
+    $hostFile = if ($band.saveFormat.host -eq 'playerFile') { '^[0-9a-f-]{36}\.dat' } else { '^level\.dat' }
     foreach ($suffix in '$', '_old$') {
         if (@($originals | Where-Object { $_ -match "$hostFile$suffix" }).Count -ne 1) {
             $failures += "rescue: original/ [$($originals -join ', ')] has no host data file matching $hostFile$suffix."
