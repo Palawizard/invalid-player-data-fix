@@ -86,7 +86,7 @@ abstract class NeoForgeConfigurationMixin extends ServerCommonPacketListenerImpl
                                     "Lnet/minecraft/server/network/config/PrepareSpawnTask;spawnPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/network/CommonListenerCookie;)Lnet/minecraft/server/level/ServerPlayer;"))
     private void invalidplayerdatafix$beforeRead(ServerboundFinishConfigurationPacket packet, CallbackInfo ci) {
         Join263 join = join();
-        RestoreService.beforeRead(join.id(), join.name(), join.worldDirectory(), join.minecraftVersion(), join::source);
+        RestoreService.beforeRead(join);
     }
 
     @Inject(

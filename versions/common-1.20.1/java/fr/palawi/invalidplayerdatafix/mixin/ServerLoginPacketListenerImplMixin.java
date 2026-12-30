@@ -85,7 +85,7 @@ abstract class ServerLoginPacketListenerImplMixin {
     @Inject(method = "placeNewPlayer", at = @At("HEAD"))
     private void invalidplayerdatafix$beforeRead(ServerPlayer player, CallbackInfo ci) {
         Join1201 join = new Join1201(server, connection, gameProfile);
-        RestoreService.beforeRead(join.id(), join.name(), join.worldDirectory(), join.minecraftVersion(), join::source);
+        RestoreService.beforeRead(join);
     }
 
     /** The game placed the player; also the end of a placement that was delayed. */

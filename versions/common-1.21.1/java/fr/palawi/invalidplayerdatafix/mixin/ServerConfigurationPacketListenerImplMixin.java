@@ -90,7 +90,7 @@ abstract class ServerConfigurationPacketListenerImplMixin extends ServerCommonPa
                                     "Lnet/minecraft/server/players/PlayerList;getPlayerForLogin(Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/level/ClientInformation;)Lnet/minecraft/server/level/ServerPlayer;"))
     private void invalidplayerdatafix$beforeRead(ServerboundFinishConfigurationPacket packet, CallbackInfo ci) {
         Join1211 join = join();
-        RestoreService.beforeRead(join.id(), join.name(), join.worldDirectory(), join.minecraftVersion(), join::source);
+        RestoreService.beforeRead(join);
     }
 
     @Inject(method = "handleConfigurationFinished", at = @At("RETURN"))

@@ -48,7 +48,7 @@ public final class RescueCommands {
 
     /** Not while the mod is off next to 0.1.0: it would answer that nobody has an incident. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        if (RescueService.bridge() == null) {
+        if (!RescueService.started()) {
             return;
         }
         dispatcher.register(Commands.literal(ROOT)
@@ -306,7 +306,7 @@ public final class RescueCommands {
             MinecraftServer server = c.getSource().getServer();
             Restorer.Queued queued = Restorer.queue(root(server), player.id(), incident, entry);
             if (!queued.queued().isEmpty()) {
-                RestoreService.queued(world(server), player.id());
+                RestoreService.queued(server, world(server), player.id());
                 say(
                         c,
                         Component.literal(count(queued.queued().size(), "entry") + " of " + player.name()

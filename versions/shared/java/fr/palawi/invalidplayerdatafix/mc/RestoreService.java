@@ -2,7 +2,6 @@ package fr.palawi.invalidplayerdatafix.mc;
 
 import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.incident.Incident;
-import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentRecorder;
 import fr.palawi.invalidplayerdatafix.core.incident.Outcome;
 import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
@@ -12,19 +11,18 @@ import fr.palawi.invalidplayerdatafix.core.rescue.RescueResult;
 import fr.palawi.invalidplayerdatafix.core.restore.RestoreJoin;
 import fr.palawi.invalidplayerdatafix.core.restore.RestorePending;
 import fr.palawi.invalidplayerdatafix.core.restore.RestoreQueue;
+import fr.palawi.invalidplayerdatafix.core.restore.WaitingPlayers;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,11 +36,8 @@ public final class RestoreService {
 
     /** Joins of this process with a restore record on disk, waiting for their result. */
     private static final Map<UUID, Active> ACTIVE = new HashMap<>();
-    /**
-     * Players with a queue or a restore record, per world (an integrated server can open several
-     * worlds), read from disk at the first join into that world.
-     */
-    private static final Map<Path, Set<UUID>> WAITING = new HashMap<>();
+
+    private static final WaitingPlayers WAITING = new WaitingPlayers();
 
     /**
      * A join with a restore record: the source it wrote the merged data to, if it did, the
@@ -63,16 +58,16 @@ public final class RestoreService {
     private RestoreService() {}
 
     /** A command queued entries for this player. */
-    static void queued(Path world, UUID player) throws IOException {
-        players(world).add(player);
+    static void queued(Object server, Path world, UUID player) throws IOException {
+        waiting(server, world).add(player);
     }
 
     /**
-     * At the start of a join, before the game reads the data. {@code source} is only asked for
+     * At the start of a join, before the game reads the data. The join's source is only asked for
      * when this player has entries waiting, so a normal join does no IO here.
      */
-    public static void beforeRead(
-            UUID id, String name, Path world, String minecraftVersion, Supplier<DataSource> source) {
+    public static void beforeRead(GameJoin join) {
+        UUID id = join.id();
         long start = Timing.start();
         try {
             if (!RescueService.active()) {
@@ -80,46 +75,49 @@ public final class RestoreService {
             }
             // A join of this player that never reported its result: its record is settled from disk.
             ACTIVE.remove(id);
-            if (!players(world).contains(id)) {
+            if (!waiting(join.server(), join.worldDirectory()).contains(id)) {
                 return;
             }
-            Path root = WorldFolder.store(world).root();
-            DataSource data = source.get();
+            Path root = root(join);
+            DataSource data = join.source();
             RestoreJoin.recover(root, id, sha(data));
             DataSource written = null;
             if (Files.isRegularFile(RestoreQueue.file(root, id))) {
-                written = apply(id, name, world, minecraftVersion, data) ? data : null;
+                written = apply(join, data) ? data : null;
             }
             if (Files.isRegularFile(RestorePending.file(root, id))) {
                 ACTIVE.put(id, new Active(written));
             }
-            forgetIfDone(world, id);
+            forgetIfDone(join);
         } catch (IOException | RuntimeException e) {
-            LOGGER.error("[{}] the queued restore of {} failed; the player joins without it", ModInfo.MOD_ID, name, e);
+            LOGGER.error(
+                    "[{}] the queued restore of {} failed; the player joins without it",
+                    ModInfo.MOD_ID,
+                    join.name(),
+                    e);
         } finally {
             Timing.stop(id, start);
         }
     }
 
     /** Puts the queue into the data; true when merged data was written. */
-    private static boolean apply(UUID id, String name, Path world, String minecraftVersion, DataSource source)
-            throws IOException {
+    private static boolean apply(GameJoin join, DataSource source) throws IOException {
         Optional<NbtCompound> current = source.read();
         if (current.isEmpty()) {
             LOGGER.warn(
                     "[{}] {} has entries to restore, but no readable saved data to put them in; they stay queued",
                     ModInfo.MOD_ID,
-                    name);
+                    join.name());
             return false;
         }
-        Path root = WorldFolder.store(world).root();
+        Path root = root(join);
         IncidentRecorder.Context context = new IncidentRecorder.Context(
-                id,
-                name,
+                join.id(),
+                join.name(),
                 root,
                 Instant.now(),
                 new Incident.Versions(
-                        minecraftVersion,
+                        join.minecraftVersion(),
                         RescueService.bridge().loaderName(),
                         RescueService.bridge().loaderVersion(),
                         RescueService.bridge().modVersion()),
@@ -133,10 +131,10 @@ public final class RestoreService {
             source.write(prepared.get().data());
         } catch (RuntimeException e) {
             try {
-                RestoreJoin.abort(root, id);
+                RestoreJoin.abort(root, join.id());
             } catch (IOException | RuntimeException again) {
                 // Without the record, the entries stay set aside in their incident: nothing reached the data.
-                Files.deleteIfExists(RestorePending.file(root, id));
+                Files.deleteIfExists(RestorePending.file(root, join.id()));
             }
             throw e;
         }
@@ -145,7 +143,7 @@ public final class RestoreService {
                 ModInfo.MOD_ID,
                 prepared.get().applied(),
                 prepared.get().applied() == 1 ? "y" : "ies",
-                name,
+                join.name(),
                 prepared.get().backup());
         return true;
     }
@@ -268,7 +266,7 @@ public final class RestoreService {
                         restored == 1 ? "y" : "ies",
                         delivery.setAsideAgain());
             }
-            forgetIfDone(join.worldDirectory(), join.id());
+            forgetIfDone(join);
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[{}] could not record the restore of {}", ModInfo.MOD_ID, join.name(), e);
         }
@@ -312,10 +310,11 @@ public final class RestoreService {
         }
     }
 
-    private static void forgetIfDone(Path world, UUID id) throws IOException {
-        Path root = WorldFolder.store(world).root();
+    private static void forgetIfDone(GameJoin join) throws IOException {
+        Path root = root(join);
+        UUID id = join.id();
         if (!Files.isRegularFile(RestoreQueue.file(root, id)) && !Files.isRegularFile(RestorePending.file(root, id))) {
-            players(world).remove(id);
+            waiting(join.server(), join.worldDirectory()).remove(id);
         }
     }
 
@@ -329,21 +328,8 @@ public final class RestoreService {
         return WorldFolder.store(join.worldDirectory()).root();
     }
 
-    private static Set<UUID> players(Path world) throws IOException {
-        Path key = world.toAbsolutePath().normalize();
-        Set<UUID> players = WAITING.get(key);
-        if (players == null) {
-            players = new HashSet<>();
-            Path root = WorldFolder.store(world).root();
-            for (UUID player : IncidentFiles.players(root)) {
-                if (Files.isRegularFile(RestoreQueue.file(root, player))
-                        || Files.isRegularFile(RestorePending.file(root, player))) {
-                    players.add(player);
-                }
-            }
-            WAITING.put(key, players);
-        }
-        return players;
+    private static Set<UUID> waiting(Object server, Path world) throws IOException {
+        return WAITING.of(server, () -> WorldFolder.store(world).root());
     }
 
     private static String attachmentContainer() {
