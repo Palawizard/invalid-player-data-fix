@@ -32,7 +32,7 @@ Same Minecraft versions and loaders as 0.1.0.
 
 - A vehicle that was set aside cannot be restored yet; its data is kept in the rescue folder.
 - An item that stays in its slot but loses something other than an item is not noticed, and the slots that other mods add are not checked.
-- On Fabric 1.20.1, an effect of a removed mod can turn into another effect, because that version saves effects by number. The mod does not notice it.
+- On Fabric 1.20.1 without Fabric API, an effect of a removed mod can turn into another effect, because that version saves effects by number. The mod does not notice it.
 - No NeoForge build for 1.20.1.
 
 ## [0.1.0] - 2026-12-07
