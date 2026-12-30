@@ -172,8 +172,7 @@ public final class RescueService {
             source.restore();
             return false;
         }
-        IncidentStore store = WorldFolder.store(join.worldDirectory());
-        Path folder = store.create(join.id(), LocalDateTime.now());
+        Path folder = WorldFolder.store(join.worldDirectory()).create(join.id(), LocalDateTime.now());
         List<String> originals;
         try {
             originals = IncidentStore.backup(folder, source.backupFiles());
@@ -233,7 +232,6 @@ public final class RescueService {
             DropService.lost(join, result.aside(), dropped);
             incident = null;
         }
-        String shown = shown(join, folder);
         if (result.outcome() == Outcome.NOT_DATA_RELATED) {
             source.restore();
             STATE.markNotDataRelated(join.server(), join.id());
@@ -244,25 +242,26 @@ public final class RescueService {
                     join.name(),
                     folder.resolve("report.txt"));
             if (config.notifyOperators()) {
-                join.tellOperators(incident, shown, config.commandPermissionLevel());
+                join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
             }
             return false;
         }
         if (incident != null) {
             DropService.clearSlots(join, dropped, incident, folder);
         }
-        saveAndPrune(join, store);
+        saveAndPrune(join);
         if (incident != null) {
-            LOGGER.warn(
-                    "[{}] rescued {} ({}, {}): {} part(s) set aside after {} attempt(s). Report: {}",
-                    ModInfo.MOD_ID,
-                    join.name(),
-                    result.trigger(),
-                    result.outcome().name().toLowerCase(Locale.ROOT),
-                    incident.entries().size(),
-                    result.attempts(),
-                    folder.resolve("report.txt"));
-            notify(join, incident, shown);
+            announce(
+                    join,
+                    incident,
+                    folder,
+                    "rescued %s (%s, %s): %s part(s) set aside after %s attempt(s)"
+                            .formatted(
+                                    join.name(),
+                                    result.trigger(),
+                                    result.outcome().name().toLowerCase(Locale.ROOT),
+                                    incident.entries().size(),
+                                    result.attempts()));
             RecurringService.rescued(join, result);
         }
         return true;
@@ -411,49 +410,62 @@ public final class RescueService {
         if (pending == null || !placed) {
             return;
         }
+        Incident incident = null;
         try {
-            join.save();
-            Incident incident = IncidentRecorder.recordUnreadable(
+            incident = IncidentRecorder.recordUnreadable(
                     context(join, pending.folder(), pending.originals()), pending.outcome(), pending.error());
-            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
-            LOGGER.warn(
-                    "[{}] {} joined with {} (T2). Report: {}",
-                    ModInfo.MOD_ID,
-                    join.name(),
-                    pending.outcome() == Outcome.PREVIOUS_SAVE
-                            ? "the previous save"
-                            : "no saved data (unreadable file)",
-                    pending.folder().resolve("report.txt"));
-            notify(join, incident, shown(join, pending.folder()));
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[{}] could not write the report of {}", ModInfo.MOD_ID, join.name(), e);
         }
+        saveAndPrune(join);
+        if (incident != null) {
+            announce(
+                    join,
+                    incident,
+                    pending.folder(),
+                    join.name() + " joined with "
+                            + (pending.outcome() == Outcome.PREVIOUS_SAVE
+                                    ? "the previous save"
+                                    : "no saved data (unreadable file)")
+                            + " (T2)");
+        }
     }
 
-    static void saveAndPrune(GameJoin join, IncidentStore store) {
+    /** The player is in the world without what was set aside: that is what must be on disk. */
+    static void saveAndPrune(GameJoin join) {
         try {
             join.save();
-            store.prune(join.id(), config.maxIncidentsPerPlayer());
+            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
         } catch (IOException | RuntimeException e) {
             // The game saves the player again later, at the latest when they leave.
             LOGGER.error("[{}] {} was rescued, but saving them right away failed", ModInfo.MOD_ID, join.name(), e);
         }
     }
 
-    static void notify(GameJoin join, Incident incident, String shown) {
-        if (config.notifyPlayer()) {
-            join.tellPlayer(incident);
-        }
-        if (config.notifyOperators()) {
-            join.tellOperators(incident, shown, config.commandPermissionLevel());
+    /**
+     * Tells the log, the player and the operators about a rescue whose reports are written. The
+     * player is in the world: a message that cannot be sent must not end their join.
+     */
+    static void announce(GameJoin join, Incident incident, Path folder, String line) {
+        LOGGER.warn("[{}] {}. Report: {}", ModInfo.MOD_ID, line, folder.resolve("report.txt"));
+        try {
+            if (config.notifyPlayer()) {
+                join.tellPlayer(incident);
+            }
+            if (config.notifyOperators()) {
+                join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
+            }
+        } catch (RuntimeException e) {
+            LOGGER.error("[{}] could not send the messages about {}", ModInfo.MOD_ID, join.name(), e);
         }
     }
 
-    static String shown(GameJoin join, Path folder) {
+    /** A path of the world folder as the messages show it. */
+    static String shown(GameJoin join, Path path) {
         return join.worldDirectory()
                 .toAbsolutePath()
                 .normalize()
-                .relativize(folder.toAbsolutePath().normalize())
+                .relativize(path.toAbsolutePath().normalize())
                 .toString()
                 .replace('\\', '/');
     }

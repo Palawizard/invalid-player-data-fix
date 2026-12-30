@@ -177,11 +177,10 @@ final class DropService {
             return search.complete();
         }
         RescueResult result = RescueResult.dropped(search.asides());
-        IncidentStore store = WorldFolder.store(join.worldDirectory());
         Path folder;
         Incident incident;
         try {
-            folder = store.create(join.id(), LocalDateTime.now());
+            folder = WorldFolder.store(join.worldDirectory()).create(join.id(), LocalDateTime.now());
             List<String> originals = IncidentStore.backup(folder, join.source().backupFiles());
             incident = IncidentRecorder.record(
                     RescueService.context(join, folder, originals),
@@ -199,14 +198,13 @@ final class DropService {
         }
         RestoreService.rescued(join, result, folder);
         clearSlots(join, search, incident, folder);
-        LOGGER.warn(
-                "[{}] {} joined, but the game could not load {} part(s) of the saved data; set aside. Report: {}",
-                ModInfo.MOD_ID,
-                join.name(),
-                incident.entries().size(),
-                folder.resolve("report.txt"));
-        RescueService.saveAndPrune(join, store);
-        RescueService.notify(join, incident, RescueService.shown(join, folder));
+        RescueService.saveAndPrune(join);
+        RescueService.announce(
+                join,
+                incident,
+                folder,
+                "%s joined, but the game could not load %s part(s) of the saved data; set aside"
+                        .formatted(join.name(), incident.entries().size()));
         RecurringService.rescued(join, result);
         return false;
     }

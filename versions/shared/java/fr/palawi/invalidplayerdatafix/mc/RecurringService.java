@@ -119,12 +119,7 @@ final class RecurringService {
             if (told.contains(issue.key())) {
                 continue;
             }
-            String file = join.worldDirectory()
-                    .toAbsolutePath()
-                    .normalize()
-                    .relativize(issue.file().toAbsolutePath().normalize())
-                    .toString()
-                    .replace('\\', '/');
+            String file = RescueService.shown(join, issue.file());
             if (join.tellOperatorsRecurring(issue, file, RescueService.config().commandPermissionLevel()) > 0) {
                 told.add(issue.key());
             }
