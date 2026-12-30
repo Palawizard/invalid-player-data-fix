@@ -27,13 +27,14 @@ public final class FormerName {
 
     /**
      * Moves {@code former} to {@code current} when only {@code former} exists. When both exist,
-     * {@code current} is used. When the disk refuses, {@code former} is used where it is, unless
-     * {@code current} is known to exist.
+     * {@code current} is used. When the disk refuses, {@code former} is used where it is, but only
+     * once {@code current} is known to be absent.
      */
     public static Choice takeOver(Path current, Path former) {
-        boolean currentExists = false;
+        boolean currentAbsent = false;
         try {
-            currentExists = exists(current);
+            boolean currentExists = exists(current);
+            currentAbsent = !currentExists;
             if (!exists(former)) {
                 return new Choice(current, Optional.empty(), Optional.empty());
             }
@@ -50,7 +51,7 @@ public final class FormerName {
                     Optional.of("moved " + former + " to " + current.getFileName() + ", the new name of the mod"),
                     Optional.empty());
         } catch (IOException | SecurityException e) {
-            Path used = currentExists ? current : former;
+            Path used = currentAbsent ? former : current;
             return new Choice(
                     used,
                     Optional.empty(),
@@ -61,9 +62,9 @@ public final class FormerName {
 
     /**
      * A link counts as the path itself, also when its target is missing. {@code Files.exists} would
-     * also say no when the disk fails to answer, and the files of 0.1.0 would then be left behind.
+     * also say no when the disk fails to answer, and what is there would then be left behind.
      */
-    private static boolean exists(Path path) throws IOException {
+    public static boolean exists(Path path) throws IOException {
         try {
             Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             return true;

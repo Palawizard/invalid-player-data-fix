@@ -1,8 +1,7 @@
 package fr.palawi.invalidplayerdatafix.core.incident;
 
 import fr.palawi.invalidplayerdatafix.core.io.FormerName;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,6 +39,10 @@ public final class WorldFolders {
      * singleplayer, a backup made with 0.1.0 can take the place of the world while the game runs.
      */
     private static boolean replaceable(Path root) {
-        return root.endsWith(IncidentStore.FOLDER) && !Files.exists(root, LinkOption.NOFOLLOW_LINKS);
+        try {
+            return root.endsWith(IncidentStore.FOLDER) && !FormerName.exists(root);
+        } catch (IOException | SecurityException e) {
+            return false;
+        }
     }
 }

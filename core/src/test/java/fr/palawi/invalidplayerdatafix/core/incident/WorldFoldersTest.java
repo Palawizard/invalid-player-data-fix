@@ -82,6 +82,22 @@ class WorldFoldersTest {
     }
 
     @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aFolderInUseStaysInUseWhenTheDiskStopsAnswering() throws IOException {
+        write(current);
+        assertEquals(current, folders.root(world));
+        Set<PosixFilePermission> readable = Files.getPosixFilePermissions(world);
+        Files.setPosixFilePermissions(world, PosixFilePermissions.fromString("---------"));
+        try {
+            assertEquals(current, folders.root(world));
+        } finally {
+            Files.setPosixFilePermissions(world, readable);
+        }
+
+        assertEquals(1, choices.size());
+    }
+
+    @Test
     void theSameWorldUnderAnotherPathGetsTheSameFolder() throws IOException {
         write(former);
         Path root = folders.root(world);

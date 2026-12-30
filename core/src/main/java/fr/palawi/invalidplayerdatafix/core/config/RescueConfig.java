@@ -60,20 +60,20 @@ public record RescueConfig(
     public static Loaded load(Path file) {
         List<String> warnings = new ArrayList<>();
         JsonObject json = new JsonObject();
-        boolean exists = Files.isRegularFile(file);
-        if (exists) {
-            try {
+        boolean exists;
+        try {
+            exists = FormerName.exists(file);
+            if (exists) {
                 JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
                 if (!parsed.isJsonObject()) {
                     warnings.add(file + " is not a JSON object; using the defaults and leaving the file as it is");
                     return new Loaded(DEFAULTS, Optional.empty(), warnings);
                 }
                 json = parsed.getAsJsonObject();
-            } catch (IOException | JsonParseException e) {
-                warnings.add("cannot read " + file + " (" + e.getMessage()
-                        + "); using the defaults and leaving the file as it is");
-                return new Loaded(DEFAULTS, Optional.empty(), warnings);
             }
+        } catch (IOException | JsonParseException e) {
+            warnings.add("cannot read " + file + " (" + e + "); using the defaults and leaving the file as it is");
+            return new Loaded(DEFAULTS, Optional.empty(), warnings);
         }
         Reader reader = new Reader(json, warnings);
         RescueConfig config = new RescueConfig(

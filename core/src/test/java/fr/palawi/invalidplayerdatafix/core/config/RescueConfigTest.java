@@ -85,6 +85,20 @@ class RescueConfigTest {
     }
 
     @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aLinkToAMissingFileIsNotReplacedByTheDefaults() throws Exception {
+        Path target = dir.resolve("unmounted/invalidplayerdatafix.json");
+        Path link = Files.createSymbolicLink(dir.resolve("invalidplayerdatafix.json"), target);
+
+        RescueConfig.Loaded loaded = RescueConfig.load(link);
+
+        assertEquals(RescueConfig.DEFAULTS, loaded.config());
+        assertEquals(1, loaded.warnings().size());
+        assertTrue(loaded.warnings().get(0).contains("using the defaults"));
+        assertEquals(target, Files.readSymbolicLink(link));
+    }
+
+    @Test
     void theFileOf010IsTakenOverWithItsValues() throws Exception {
         Path former = dir.resolve("playerdatarescue.json");
         Files.writeString(former, "{\"enabled\": false, \"maxIncidentsPerPlayer\": 7}", StandardCharsets.UTF_8);

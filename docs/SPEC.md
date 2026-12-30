@@ -165,7 +165,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 
 - Only the old one exists: it is moved to the new name as a whole. No file in it is changed, and the log says what was moved.
 - Both exist: the new one is used. The old one is neither read nor changed, and the log warns about it.
-- The move fails, or the disk does not say whether the old one exists: the old one is used where it is until the next start, and the log warns about it.
+- The move fails, or the disk does not say whether the old one exists: the old one is used where it is until the next start, and the log warns about it. When the disk does not say whether the new one exists, the new one is used.
 
 When the 0.1.0 JAR is installed next to this version, this version logs an error and stays off. It then moves nothing, rescues nobody and has no command, and 0.1.0 works as if it were alone.
 

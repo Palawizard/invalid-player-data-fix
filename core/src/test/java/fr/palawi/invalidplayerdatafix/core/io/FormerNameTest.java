@@ -108,6 +108,33 @@ class FormerNameTest {
         assertEquals(current, FormerName.takeOver(current, unreadable).path(), "the new folder is in use already");
     }
 
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void theNewFolderStaysInUseWhenTheDiskDoesNotAnswerForIt() throws IOException {
+        write(world.resolve("file"), SAVED);
+        write(former.resolve("report.json"), SAVED);
+        Path unreadable = world.resolve("file/invalidplayerdatafix");
+
+        FormerName.Choice choice = FormerName.takeOver(unreadable, former);
+
+        assertEquals(unreadable, choice.path());
+        assertTrue(choice.problem().isPresent());
+        assertArrayEquals(SAVED, Files.readAllBytes(former.resolve("report.json")));
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aLinkToADiskThatIsNotMountedMovesAsALink() throws IOException {
+        Path target = world.resolve("unmounted/incidents");
+        Files.createSymbolicLink(former, target);
+
+        FormerName.Choice choice = FormerName.takeOver(current, former);
+
+        assertEquals(current, choice.path());
+        assertTrue(choice.moved().isPresent());
+        assertEquals(target, Files.readSymbolicLink(current));
+    }
+
     private static void write(Path file, byte[] content) throws IOException {
         Files.createDirectories(file.getParent());
         Files.write(file, content);

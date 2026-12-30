@@ -35,7 +35,20 @@ class FormerIncidentTest {
     @Test
     void theEntrySetAsideBy010GoesBackIntoTheData() throws Exception {
         copy(FORMER, world.resolve("playerdatarescue"));
-        Path root = new WorldFolders(choice -> {}).root(world);
+        restoreFrom(new WorldFolders(choice -> {}).root(world));
+        assertFalse(Files.exists(world.resolve("playerdatarescue")));
+    }
+
+    /** SPEC.md section 6.1: a folder that could not move stays in use, and nothing may split from it. */
+    @Test
+    void aRestoreFromTheFormerFolderWritesNothingUnderTheNewName() throws Exception {
+        Path former = world.resolve("playerdatarescue");
+        copy(FORMER, former);
+        restoreFrom(former);
+        assertFalse(Files.exists(world.resolve("invalidplayerdatafix")));
+    }
+
+    private void restoreFrom(Path root) throws Exception {
         Path incident = root.resolve(PLAYER.toString()).resolve(INCIDENT);
 
         // The game saved the player without the entry after the rescue.
@@ -69,7 +82,6 @@ class FormerIncidentTest {
         assertEquals(
                 EntryStatus.RESTORED,
                 IncidentFiles.read(incident).entries().get(0).status());
-        assertFalse(Files.exists(world.resolve("playerdatarescue")));
     }
 
     private static void copy(Path from, Path to) throws Exception {
