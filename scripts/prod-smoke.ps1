@@ -33,6 +33,7 @@ param(
 . (Join-Path $PSScriptRoot 'smoke-recurring.ps1')
 . (Join-Path $PSScriptRoot 'smoke-restore.ps1')
 . (Join-Path $PSScriptRoot 'smoke-drops.ps1')
+. (Join-Path $PSScriptRoot 'smoke-takeover.ps1')
 . (Join-Path $PSScriptRoot 'real-client.ps1')
 
 if ($RealClient -and $SkipScenarios) { throw '-RealClient needs the scenarios: drop -SkipScenarios.' }
@@ -281,6 +282,7 @@ if (-not $installed) {
 
 Write-ServerConfig
 Reset-ServerState -ModJar $modJar -TestModJar $testModJar
+if (-not $SkipScenarios) { Copy-FormerFiles }
 if ($Loader -eq 'fabric') {
     $launchArgs = @('-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui')
 } else {

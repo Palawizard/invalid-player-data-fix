@@ -8,7 +8,8 @@
 # Uses from prod-smoke.ps1: $band, $BandId, $Loader, $serverDir, $javaExe, $ServerPort,
 # $RconPort, $rconPassword, and Invoke-Rcon (smoke-helpers.ps1).
 # S13 and S14 also check the recurring record (smoke-recurring.ps1), S7 and S16 restore what was
-# set aside (smoke-restore.ps1), and smoke-drops.ps1 has more checks of the silent drops.
+# set aside (smoke-restore.ps1), smoke-drops.ps1 has more checks of the silent drops, and
+# smoke-takeover.ps1 checks the files of 0.1.0 (S19).
 # Proof is a test mod log line expected while preparing; JoinProof is expected at each
 # later join, so a scenario cannot pass without the failure it is meant to cause. After the
 # scenarios, Invoke-TeleportCheck checks that the join client keeps a teleported player loaded.
@@ -538,12 +539,7 @@ function Save-HostDataFixture {
 
 function Get-IncidentSnapshot {
     # Every file under <world>/invalidplayerdatafix with its SHA-256, to prove S10 leaves it untouched.
-    $root = Join-Path $serverDir 'smokeworld/invalidplayerdatafix'
-    if (-not (Test-Path -LiteralPath $root)) { return '' }
-    $lines = @(Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName | ForEach-Object {
-            "$($_.FullName.Substring($root.Length)) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
-        })
-    return ($lines -join "`n")
+    return Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/invalidplayerdatafix')
 }
 
 function Invoke-RemovedModCheck {
@@ -584,10 +580,13 @@ function Invoke-SmokeScenarios {
     Install-JoinBot
     $failures = @()
     $summary = @()
-    try {
-        $summary += Save-HostDataFixture
-    } catch {
-        $failures += $_.Exception.Message
+    # The takeover check needs the world folder as 0.1.0 left it, so it runs before any join.
+    foreach ($check in 'Invoke-TakeoverCheck', 'Save-HostDataFixture') {
+        try {
+            $summary += & $check
+        } catch {
+            $failures += $_.Exception.Message
+        }
     }
     foreach ($scenario in $scenarioDefinitions) {
         $id = $scenario.Id

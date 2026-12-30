@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "playerId": "422e1f9b-773c-337f-ba88-76d471030d8a",
+  "incident": "20261227-132237",
+  "entries": [
+    {
+      "id": "key.pdrtest:broken",
+      "section": "unknown_key",
+      "description": "Mod data under the key pdrtest:broken",
+      "status": "quarantined",
+      "tooLarge": false,
+      "payload": "quarantine/key.pdrtest_broken.nbt",
+      "snbt": "42",
+      "error": {
+        "class": "net.minecraft.ReportedException",
+        "message": "Loading entity NBT",
+        "frames": [
+          "knot//net.minecraft.world.entity.Entity.load(Entity.java:2481)",
+          "java.base/java.util.Optional.ifPresent(Optional.java:178)",
+          "knot//fr.palawi.playerdatarescue.mc.Join263$1.loadOnly(Join263.java:119)",
+          "knot//fr.palawi.playerdatarescue.core.rescue.RescueFlow.tryLoad(RescueFlow.java:114)",
+          "knot//fr.palawi.playerdatarescue.core.rescue.RescueFlow.classify(RescueFlow.java:51)",
+          "knot//fr.palawi.playerdatarescue.mc.RescueService.rescue(RescueService.java:152)",
+          "knot//fr.palawi.playerdatarescue.mc.RescueService.rescueAfterPlacementFailure(RescueService.java:124)",
+          "knot//fr.palawi.playerdatarescue.mc.RescueService.onPlacementFailure(RescueService.java:98)",
+          "knot//net.minecraft.server.network.ServerConfigurationPacketListenerImpl.handler$zzh000$playerdatarescue$rescue(ServerConfigurationPacketListenerImpl.java:600)",
+          "knot//net.minecraft.server.network.ServerConfigurationPacketListenerImpl.handleConfigurationFinished(ServerConfigurationPacketListenerImpl.java:180)",
+          "knot//net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket.handle(ServerboundFinishConfigurationPacket.java:22)",
+          "knot//net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket.handle(ServerboundFinishConfigurationPacket.java:8)",
+          "knot//net.minecraft.network.PacketProcessor$ListenerAndPacket.handle(PacketProcessor.java:55)",
+          "knot//net.minecraft.network.PacketProcessor.processQueuedPackets(PacketProcessor.java:38)",
+          "knot//net.minecraft.server.MinecraftServer.processPacketsAndTick(MinecraftServer.java:1011)"
+        ],
+        "causes": [
+          "java.lang.IllegalStateException: pdrtest: deliberate failure: reading attachment pdrtest:broken of S2Bot (at knot//fr.palawi.playerdatarescue.testmod.TestModes.failure(TestModes.java:105))"
+        ]
+      },
+      "suspects": [
+        {
+          "modId": "pdrtest",
+          "reason": "the mod's data failed to load",
+          "confidence": "high"
+        }
+      ]
+    }
+  ]
+}
