@@ -16,9 +16,8 @@ final class WorldFolder {
     private WorldFolder() {}
 
     static IncidentStore store(Path world) {
-        if (RescueService.bridge() == null) {
-            // Nothing moves while the mod is off next to 0.1.0, which still uses its folder.
-            return new IncidentStore(world.resolve(IncidentStore.FOLDER));
+        if (!RescueService.started()) {
+            throw new IllegalStateException("the folder of 0.1.0 is still in use, so it must not move");
         }
         return new IncidentStore(FOLDERS.root(world));
     }

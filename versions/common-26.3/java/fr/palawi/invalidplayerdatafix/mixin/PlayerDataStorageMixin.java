@@ -34,7 +34,8 @@ abstract class PlayerDataStorageMixin {
     private void invalidplayerdatafix$unreadable(
             NameAndId player, String suffix, CallbackInfoReturnable<Optional<CompoundTag>> cir) {
         if (".dat".equals(suffix)) {
-            RescueService.onUnreadableFile(player.id(), player.name(), playerDir.toPath(), invalidplayerdatafix$worldDirectory(), true);
+            RescueService.onUnreadableFile(
+                    player.id(), player.name(), playerDir.toPath(), invalidplayerdatafix$worldDirectory(), true);
         }
     }
 

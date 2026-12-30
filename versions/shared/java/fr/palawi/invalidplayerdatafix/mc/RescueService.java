@@ -79,8 +79,13 @@ public final class RescueService {
         LOGGER.info(ModInfo.loadedLine(loader.loaderName(), band));
     }
 
+    /** False next to 0.1.0, when nothing of this mod may run. */
+    static boolean started() {
+        return bridge != null;
+    }
+
     static boolean active() {
-        return bridge != null && config.enabled();
+        return started() && config.enabled();
     }
 
     static LoaderBridge bridge() {
@@ -121,7 +126,7 @@ public final class RescueService {
     }
 
     private static boolean rescueAfterPlacementFailure(GameJoin join, Exception failure) {
-        if (bridge == null || !config.enabled()) {
+        if (!active()) {
             return false;
         }
         if (STATE.skipRescue(join.id())) {
@@ -308,7 +313,7 @@ public final class RescueService {
             UUID id, String name, Path playerDirectory, Path worldDirectory, boolean gameReadsOld) {
         long start = Timing.start();
         try {
-            if (bridge == null || !config.enabled()) {
+            if (!active()) {
                 return Optional.empty();
             }
             Unreadable known = UNREADABLE.get(id);

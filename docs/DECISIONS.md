@@ -299,7 +299,7 @@ Options considered:
 - Copy the files and leave the old ones. Two copies of the same set-aside items could then be restored, one by each version.
 - Merge the two folders when both exist. An incident or a queue present on both sides would need a choice that the mod cannot make safely, so it uses the new folder and says so in the log.
 - Read both names forever. Every command and every join would look in two places, for files that one version wrote.
-- Run next to the 0.1.0 JAR. Both would rescue the same join and write the same player data, so the new version stays off until the old JAR is removed. Its mixins are still applied, so each hook checks that the mod is on. The packet hold needs it most: the rescue of 0.1.0 ends the login method before the release of the new version, and the player would wait for the world until the connection times out.
+- Run next to the 0.1.0 JAR. Both would rescue the same join and write the same player data, so the new version stays off until the old JAR is removed. Its mixins are still applied, so every hook must do nothing while the mod is off. The packet hold needs its own check: the rescue of 0.1.0 ends the login method before the release of the new version, and the player would wait for the world until the connection times out.
 
 Consequence: going back to 0.1.0 means renaming the file and the folder by hand, since 0.1.0 does not know the new names. The reports 0.1.0 wrote still name `/pdrescue` in their next step.
 
