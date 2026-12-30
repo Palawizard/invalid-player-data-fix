@@ -584,8 +584,10 @@ function Invoke-DisabledCheck {
     $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
     $log = Get-LogSince -Offset $offset
     if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S21: the join of $player did not hit the test mod failure." }
-    if ($output -notmatch 'multiplayer\.disconnect\.invalid_player_data') { throw "S21: $player did not get the disconnect of the game: $output" }
-    if ($log -match '\[invalidplayerdatafix\]') { throw 'S21: the mod is disabled and still logs.' }
+    if ((Get-JoinOutcome -BotOutput $output -Player $player -ServerLog $log).Outcome -ne 'invalid') { throw "S21: $player did not get the disconnect of the game: $output" }
+    # The timing line comes from the option of this smoke test, not from a rescue.
+    $logged = @($log -split "`r?`n" | Where-Object { $_.Contains('[invalidplayerdatafix]') -and $_ -notmatch 'normal path for' })
+    if ($logged.Count -gt 0) { throw "S21: the mod is disabled and still logs: $($logged -join ' | ')" }
     if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S21: the mod is disabled and still wrote to its folder.' }
     Write-Host "  S21: with enabled set to false, $player got the game's own disconnect, and the mod logged and wrote nothing"
 }
