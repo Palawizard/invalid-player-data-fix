@@ -24,8 +24,9 @@ param(
 # the file players install, not a dev run (gradlew runServer). Unless -SkipScenarios is
 # given, the dev-only test mod is installed too and the server starts three times: next to the
 # published 0.1.0 JAR (S20), then with the release JAR alone for the failure scenarios of
-# smoke-scenarios.ps1, and at last without the release JAR (S10). With -RealClient, the real
-# game client replays some of the scenarios after the join client.
+# smoke-scenarios.ps1, and then without the release JAR (S10). Fabric 26.3 has a fourth start,
+# with the mod disabled in its config (S21). With -RealClient, the real game client replays some
+# of the scenarios after the join client.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'smoke-helpers.ps1')
