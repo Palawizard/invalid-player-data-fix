@@ -210,6 +210,7 @@ jobs:
             build/prod-smoke/*/smokeworld/playerdata/
             build/prod-smoke/*/smokeworld/players/data/
             build/prod-smoke/*/smokeworld/invalidplayerdatafix/
+            build/prod-smoke/*/smokeworld/playerdatarescue/
           if-no-files-found: ignore
 
       - name: Upload release JAR

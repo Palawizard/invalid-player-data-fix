@@ -679,6 +679,10 @@ function Invoke-SmokeScenarios {
                     })
                 if ($notice.Count -gt 0) { $summary += "$id operator notice received by OpBot" }
                 else { $failures += "$id the operator OpBot did not get the rescue notice for $($scenario.Player)." }
+                $playerOutput = $botOutputs -join "`n"
+                if ($operatorOutput -match 'may run /playerdatafix: true' -and $playerOutput -match 'may run /playerdatafix: false' -and $playerOutput -notmatch 'may run /playerdatafix: true') {
+                    $summary += "$id the server offers /playerdatafix to OpBot and not to $($scenario.Player)"
+                } else { $failures += "$id /playerdatafix must be offered to the operator OpBot and not to $($scenario.Player)." }
                 $recurringNotice = Test-RecurringNotice -Scenario $scenario -OperatorOutput $operatorOutput
                 $failures += $recurringNotice.Problems
                 $summary += $recurringNotice.Lines

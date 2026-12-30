@@ -9,7 +9,7 @@
 # Uses from prod-smoke.ps1: $band, $Loader, $serverDir, $cacheRoot, Get-File. From
 # smoke-helpers.ps1: Get-FileSnapshot. From smoke-scenarios.ps1: Invoke-RconCommand,
 # Invoke-FirstJoin, Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Wait-ForLog, Get-LogSince,
-# Get-LatestLogLength, Get-PlayerIncidents, Get-OfflineUuid, Install-JoinBot.
+# Get-LatestLogLength, Get-PlayerIncidents, Get-IncidentSnapshot, Get-OfflineUuid, Install-JoinBot.
 
 $formerFixtures = Join-Path $PSScriptRoot 'fixtures/0.1.0'
 
@@ -39,26 +39,28 @@ function Copy-FormerFiles {
     Copy-Item -LiteralPath (Join-Path $formerFixtures 'world/playerdatarescue') -Destination (Join-Path $serverDir 'smokeworld') -Recurse
 }
 
+function Get-FormerJarName { return "player-data-rescue-$($band.compileTarget)-$Loader-0.1.0.jar" }
+
 function Install-FormerJar {
     # The published 0.1.0 JAR of this band, checked against the hash of the release.
-    $jar = "player-data-rescue-$($band.compileTarget)-$Loader-0.1.0.jar"
-    $file = Join-Path $cacheRoot "_former/$jar"
-    Get-File -Url "https://github.com/Palawizard/player-data-rescue/releases/download/v0.1.0/$jar" -Destination $file
+    $formerJar = Get-FormerJarName
+    $file = Join-Path $cacheRoot "_former/$formerJar"
+    Get-File -Url "https://github.com/Palawizard/player-data-rescue/releases/download/v0.1.0/$formerJar" -Destination $file
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-    if ($hash -ne $formerJarHashes["$($band.compileTarget)-$Loader"]) { throw "$jar has the SHA-256 $hash, which is not the one of the 0.1.0 release." }
+    if ($hash -ne $formerJarHashes["$($band.compileTarget)-$Loader"]) { throw "$formerJar has the SHA-256 $hash, which is not the one of the 0.1.0 release." }
     Copy-Item -LiteralPath $file -Destination (Join-Path $serverDir 'mods')
 }
 
 function Uninstall-FormerJar {
     # The server has stopped: from here on, nothing but the mod may change the files of 0.1.0.
-    Remove-Item -LiteralPath (Join-Path $serverDir "mods/player-data-rescue-$($band.compileTarget)-$Loader-0.1.0.jar") -Force
+    Remove-Item -LiteralPath (Join-Path $serverDir "mods/$(Get-FormerJarName)") -Force
     $script:formerConfig = (Get-FileHash -LiteralPath (Join-Path $serverDir 'config/playerdatarescue.json') -Algorithm SHA256).Hash
     $script:formerWorld = Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/playerdatarescue')
 }
 
 function Invoke-BothVersionsCheck {
-    # SPEC.md scenario S20. The placement of S20Bot fails because of its data (T3), which 0.1.0
-    # rescues on every loader.
+    # SPEC.md scenario S20. The placement of S20Bot fails because of its data (T3), then its file
+    # is unreadable (T2): 0.1.0 handles both on every loader.
     param([System.Diagnostics.Process]$ServerProcess, [datetime]$Deadline)
     $script:scenarioServer = $ServerProcess
     $script:scenarioDeadline = $Deadline
@@ -76,16 +78,28 @@ function Invoke-BothVersionsCheck {
     if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S20: the join of $player did not hit the test mod failure." }
     if ($log -notmatch "\[playerdatarescue\] rescued $player") { throw "S20: 0.1.0 did not rescue $player." }
     if ($output -notmatch 'left after staying') { throw "S20: 0.1.0 rescued $player, who still could not play: $output" }
+    $offset = Get-LatestLogLength
+    Set-PlayerModes -Player $player -Modes 'truncate'
+    Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 2) | Out-Null
+    if (-not (Wait-ForLog -Offset $offset -Pattern "truncated .*\.dat of $player")) { throw "S20: the file of $player was not truncated." }
+    Set-PlayerModes -Player $player -Modes ''
+    $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
+    if ((Get-LogSince -Offset $offset) -notmatch "\[playerdatarescue\] the player file of $player cannot be read") { throw "S20: 0.1.0 did not see the unreadable file of $player." }
+    if ($output -notmatch 'left after staying') { throw "S20: $player could not play after an unreadable file: $output" }
+    $logged = @((Get-LogSince -Offset 0) -split "`r?`n" | Where-Object { $_ -match '/(WARN|ERROR)\]' -and $_.Contains('invalidplayerdatafix') -and $_ -notmatch 'stays off until the old JAR' })
+    if ($logged.Count -gt 0) { throw "S20: the mod is off and still logs: $($logged -join ' | ')" }
     foreach ($name in 'config/invalidplayerdatafix.json', 'smokeworld/invalidplayerdatafix') {
         if (Test-Path -LiteralPath (Join-Path $serverDir $name)) { throw "S20: $name exists although the mod is off." }
     }
+    $configs = @($formerFixtures, $serverDir | ForEach-Object { (Get-FileHash -LiteralPath (Join-Path $_ 'config/playerdatarescue.json') -Algorithm SHA256).Hash })
+    if ($configs[0] -ne $configs[1]) { throw 'S20: config/playerdatarescue.json changed.' }
     $before = Get-FileSnapshot -Root (Join-Path $formerFixtures 'world/playerdatarescue')
     $kept = @((Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/playerdatarescue')) -split "`n")
     $changed = @($before -split "`n" | Where-Object { $kept -notcontains $_ })
     if ($changed.Count -gt 0) { throw "S20: files of an earlier rescue changed: $($changed -join ', ')" }
     $answer = Invoke-RconCommand -Command 'playerdatafix list'
     if ($answer -notmatch 'Unknown or incomplete command') { throw "S20: /playerdatafix answers although the mod is off: $answer" }
-    Write-Host "  S20: next to 0.1.0 the mod stays off and has no command, 0.1.0 rescued $player, who joined, and the files of 0.1.0 keep their name and content"
+    Write-Host "  S20: next to 0.1.0 the mod stays off and has no command, 0.1.0 rescued $player, who joined, also with an unreadable file, and the files of 0.1.0 keep their name and content"
 }
 
 function Invoke-TakeoverCheck {
@@ -97,7 +111,7 @@ function Invoke-TakeoverCheck {
     $config = Join-Path $serverDir 'config/invalidplayerdatafix.json'
     if (-not (Test-Path -LiteralPath $config)) { throw 'S19: config/invalidplayerdatafix.json does not exist.' }
     if ((Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash -ne $formerConfig) { throw 'S19: the config file changed when it moved.' }
-    $world = Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/invalidplayerdatafix')
+    $world = Get-IncidentSnapshot
     if (-not $world -or $world -ne $formerWorld) { throw 'S19: smokeworld/invalidplayerdatafix does not hold the same files as the folder of 0.1.0.' }
     $incidents = @(Get-PlayerIncidents -Player 'S2Bot')
     if ($incidents.Count -ne 1) { throw "S19: $($incidents.Count) incident(s) of S2Bot, expected the one of 0.1.0." }
