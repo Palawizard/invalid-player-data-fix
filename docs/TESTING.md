@@ -6,7 +6,7 @@ Invalid Player Data Fix handles player saves. A regression can destroy someone's
 
 | Layer | Covers | Runs |
 |---|---|---|
-| Unit tests (JUnit 6) | Pure logic in the shared core | Every pull request |
+| Unit tests (JUnit 6) | Pure logic in the shared core, and the rescue code of `versions/shared/java` that names no Minecraft class (`RescueService` and what it calls), with a stand-in for the join | Every pull request |
 | Fixture tests | Behaviour against real files produced by the game | Every pull request |
 | Production-JAR smoke test | The packaged JAR on a real dedicated server for each band and loader | Every band on every pull request and every push to `dev` or `main` |
 | Script helper tests | `scripts/test-script-helpers.ps1`: the helpers of the build and smoke scripts, starting with those that behave differently on Windows PowerShell 5.1 and PowerShell 7 | Every pull request, with PowerShell 7 on Linux and Windows PowerShell 5.1 on Windows |
