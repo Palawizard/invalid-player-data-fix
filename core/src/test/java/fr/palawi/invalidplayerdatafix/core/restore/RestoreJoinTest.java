@@ -184,7 +184,8 @@ class RestoreJoinTest {
                 NbtIo.read(bench.playerFile),
                 List.of(bench.playerFile),
                 bench.sha(),
-                "ForgeCaps");
+                "ForgeCaps",
+                (item, failure) -> bench.unread.add(item));
 
         bench.join();
 

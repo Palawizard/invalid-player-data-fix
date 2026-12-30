@@ -1,5 +1,6 @@
 package fr.palawi.invalidplayerdatafix.mc;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -7,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import fr.palawi.invalidplayerdatafix.core.Fixtures;
 import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
+import fr.palawi.invalidplayerdatafix.core.incident.EntryStatus;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
@@ -156,6 +158,46 @@ class RescueServiceTest {
         assertEquals("unreadable_file", onlyIncident().outcome());
         assertEquals(
                 -1, Files.mismatch(join.file, onlyFolder().resolve("original").resolve(player + ".dat")));
+    }
+
+    @Test
+    void anEntryInAFileTheGameCannotLoadIsNotRestored() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        assertTrue(join.fail());
+        Path incident = onlyFolder();
+        Restorer.queue(root(), player, incident.getFileName().toString(), "all");
+        FakeJoin next = new FakeJoin(new Object(), world, player, BROKEN);
+        RestoreService.beforeRead(next);
+        RescueService.onUnreadableFile(player, next.name(), next.file.getParent(), world, false);
+        next.placed = true;
+
+        RestoreService.joined(next);
+
+        assertEquals(
+                EntryStatus.RESTORE_FAILED,
+                IncidentFiles.read(incident).entries().get(0).status());
+        assertFalse(next.events.contains("restored"));
+        RescueService.onLoginFinished(next);
+    }
+
+    @Test
+    void aRestoreCutByAServerStopIsQueuedAgainWhenTheGameCannotLoadTheFile() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        assertTrue(join.fail());
+        Path incident = onlyFolder();
+        Restorer.queue(root(), player, incident.getFileName().toString(), "all");
+        FakeJoin stopped = new FakeJoin(new Object(), world, player, BROKEN);
+        byte[] before = Files.readAllBytes(stopped.file);
+        RestoreService.beforeRead(stopped);
+        assertTrue(RestoreQueue.read(root(), player).isEmpty());
+        Files.write(stopped.file, before);
+        RescueService.onUnreadableFile(player, stopped.name(), stopped.file.getParent(), world, true);
+
+        RestoreService.beforeRead(stopped);
+
+        assertFalse(RestoreQueue.read(root(), player).isEmpty());
+        assertArrayEquals(before, Files.readAllBytes(stopped.file));
+        RescueService.onLoginFinished(stopped);
     }
 
     /** A join on 1.20.1 whose {@code .dat} is cut in half, with a readable {@code .dat_old}. */

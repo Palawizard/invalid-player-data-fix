@@ -348,6 +348,11 @@ public final class RescueService {
         }
     }
 
+    /** True from a T2 until the end of that join. */
+    static boolean isUnreadable(UUID id) {
+        return UNREADABLE.containsKey(id);
+    }
+
     /** The {@code .dat_old} chosen for a pending T2 of this player, if any. */
     public static Optional<Path> previousSave(UUID id) {
         if (UNREADABLE.isEmpty()) {

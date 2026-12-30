@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,6 +48,8 @@ final class RestoreBench {
     final Path playerFile;
     private final NbtCompound saved;
     private int rescues;
+    /** The queued entries whose files could not be read. */
+    final List<RestoreQueue.Item> unread = new ArrayList<>();
     /** How many entries the last join gave back. */
     int restored;
 
@@ -118,7 +121,13 @@ final class RestoreBench {
     Optional<RestoreJoin.Prepared> beforeRead() throws IOException {
         RestoreJoin.recover(root, PLAYER, sha());
         Optional<RestoreJoin.Prepared> prepared = RestoreJoin.prepare(
-                root, context(world, List.of()), NbtIo.read(playerFile), List.of(playerFile), sha(), "ForgeCaps");
+                root,
+                context(world, List.of()),
+                NbtIo.read(playerFile),
+                List.of(playerFile),
+                sha(),
+                "ForgeCaps",
+                (item, failure) -> unread.add(item));
         if (prepared.isPresent()) {
             write(prepared.get().data());
         }

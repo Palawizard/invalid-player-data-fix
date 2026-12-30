@@ -83,7 +83,15 @@ public final class RestoreService {
             RestoreJoin.recover(root, id, sha(data));
             DataSource written = null;
             if (AtomicFiles.exists(RestoreQueue.file(root, id))) {
-                written = apply(join, data) ? data : null;
+                if (RescueService.isUnreadable(id)) {
+                    LOGGER.warn(
+                            "[{}] the game cannot load the player file of {}; their queued entries wait for the next"
+                                    + " join",
+                            ModInfo.MOD_ID,
+                            join.name());
+                } else if (apply(join, data)) {
+                    written = data;
+                }
             }
             if (AtomicFiles.exists(RestorePending.file(root, id))) {
                 ACTIVE.put(id, new Active(written));
@@ -128,10 +136,18 @@ public final class RestoreService {
                 current.get(),
                 source.backupFiles(),
                 sha(source),
-                RescueService.bridge().attachmentContainer());
+                RescueService.bridge().attachmentContainer(),
+                (item, failure) -> LOGGER.error(
+                        "[{}] could not read entry {} of incident {} of {}; it stays queued",
+                        ModInfo.MOD_ID,
+                        item.entry(),
+                        item.incident(),
+                        join.name(),
+                        failure));
         if (prepared.isEmpty()) {
             LOGGER.warn(
-                    "[{}] none of the entries queued for {} could be restored; /playerdatafix show says why",
+                    "[{}] none of the entries queued for {} could be restored now; /playerdatafix show has the reason of"
+                            + " each one that failed",
                     ModInfo.MOD_ID,
                     join.name());
             return false;
@@ -143,7 +159,10 @@ public final class RestoreService {
                 RestoreJoin.abort(root, join.id());
             } catch (IOException | RuntimeException again) {
                 // Without the record, the entries stay set aside in their incident: nothing reached the data.
-                Files.deleteIfExists(RestorePending.file(root, join.id()));
+                Optional<RestorePending> left = RestorePending.read(root, join.id());
+                if (left.isPresent() && !left.get().items().isEmpty()) {
+                    Files.deleteIfExists(RestorePending.file(root, join.id()));
+                }
             }
             throw e;
         }
@@ -162,6 +181,9 @@ public final class RestoreService {
      * by a rescue.
      */
     static void joined(GameJoin join) {
+        if (RescueService.isUnreadable(join.id())) {
+            unknown(join, "the game could not load the player file it was put into");
+        }
         Active active = ACTIVE.remove(join.id());
         if (active != null) {
             finish(join, inWorld(active));
