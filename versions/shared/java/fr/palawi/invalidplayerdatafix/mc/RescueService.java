@@ -241,9 +241,7 @@ public final class RescueService {
                     ModInfo.MOD_ID,
                     join.name(),
                     folder.resolve("report.txt"));
-            if (config.notifyOperators()) {
-                join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
-            }
+            tellOperators(join, incident, folder);
             return false;
         }
         if (incident != null) {
@@ -285,9 +283,7 @@ public final class RescueService {
                 ModInfo.MOD_ID,
                 join.name(),
                 folder.resolve("report.txt"));
-        if (config.notifyOperators()) {
-            join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
-        }
+        tellOperators(join, incident, folder);
         return false;
     }
 
@@ -435,28 +431,46 @@ public final class RescueService {
     static void saveAndPrune(GameJoin join) {
         try {
             join.save();
-            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             // The game saves the player again later, at the latest when they leave.
             LOGGER.error("[{}] {} was rescued, but saving them right away failed", ModInfo.MOD_ID, join.name(), e);
+        }
+        try {
+            WorldFolder.store(join.worldDirectory()).prune(join.id(), config.maxIncidentsPerPlayer());
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("[{}] could not remove the oldest incidents of {}", ModInfo.MOD_ID, join.name(), e);
+        }
+    }
+
+    /** Tells the log, the player and the operators about a rescue whose reports are written. */
+    static void announce(GameJoin join, Incident incident, Path folder, String line) {
+        LOGGER.warn("[{}] {}. Report: {}", ModInfo.MOD_ID, line, folder.resolve("report.txt"));
+        if (config.notifyPlayer()) {
+            send(join, "the message to the player", () -> join.tellPlayer(incident));
+        }
+        tellOperators(join, incident, folder);
+    }
+
+    private static void tellOperators(GameJoin join, Incident incident, Path folder) {
+        if (config.notifyOperators()) {
+            send(
+                    join,
+                    "the message to the operators",
+                    () -> join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel()));
         }
     }
 
     /**
-     * Tells the log, the player and the operators about a rescue whose reports are written. The
-     * player is in the world: a message that cannot be sent must not end their join.
+     * Sends one message of this join. By then the outcome of the join is settled, and a message that
+     * cannot be sent must not change it. Returns false for such a message.
      */
-    static void announce(GameJoin join, Incident incident, Path folder, String line) {
-        LOGGER.warn("[{}] {}. Report: {}", ModInfo.MOD_ID, line, folder.resolve("report.txt"));
+    static boolean send(GameJoin join, String what, Runnable message) {
         try {
-            if (config.notifyPlayer()) {
-                join.tellPlayer(incident);
-            }
-            if (config.notifyOperators()) {
-                join.tellOperators(incident, shown(join, folder), config.commandPermissionLevel());
-            }
-        } catch (RuntimeException e) {
-            LOGGER.error("[{}] could not send the messages about {}", ModInfo.MOD_ID, join.name(), e);
+            message.run();
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[{}] could not send {} about {}", ModInfo.MOD_ID, what, join.name(), e);
+            return false;
         }
     }
 

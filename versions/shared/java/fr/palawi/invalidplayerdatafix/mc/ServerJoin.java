@@ -11,9 +11,11 @@ import fr.palawi.invalidplayerdatafix.mixin.PlayerListAccess;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
@@ -147,7 +149,7 @@ abstract class ServerJoin implements GameJoin {
     public final void tellOperators(Incident incident, String folder, int permissionLevel) {
         for (ServerPlayer operator : server.getPlayerList().getPlayers()) {
             if (!operator.getUUID().equals(id()) && GameCalls.permissionLevel(server, operator) >= permissionLevel) {
-                operator.sendSystemMessage(Notices.forOperators(incident, folder));
+                sendTo(operator, () -> Notices.forOperators(incident, folder));
             }
         }
     }
@@ -156,11 +158,20 @@ abstract class ServerJoin implements GameJoin {
     public final int tellOperatorsRecurring(RecurringIssues.Issue issue, String file, int permissionLevel) {
         int told = 0;
         for (ServerPlayer operator : server.getPlayerList().getPlayers()) {
-            if (!operator.getUUID().equals(id()) && GameCalls.permissionLevel(server, operator) >= permissionLevel) {
-                operator.sendSystemMessage(Notices.recurring(issue, file));
+            if (!operator.getUUID().equals(id())
+                    && GameCalls.permissionLevel(server, operator) >= permissionLevel
+                    && sendTo(operator, () -> Notices.recurring(issue, file))) {
                 told++;
             }
         }
         return told;
+    }
+
+    /** One operator the game cannot reach must not keep the message from the next ones. */
+    private boolean sendTo(ServerPlayer operator, Supplier<Component> message) {
+        return RescueService.send(
+                this,
+                "the message to " + operator.getScoreboardName(),
+                () -> operator.sendSystemMessage(message.get()));
     }
 }
