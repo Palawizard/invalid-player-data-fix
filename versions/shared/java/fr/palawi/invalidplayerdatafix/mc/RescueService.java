@@ -129,7 +129,7 @@ public final class RescueService {
         if (!active()) {
             return false;
         }
-        if (STATE.skipRescue(join.id())) {
+        if (STATE.skipRescue(join.server(), join.id())) {
             LOGGER.warn(
                     "[{}] {} failed to join again; the last failure was not data-related, so no rescue is tried"
                             + " until the server restarts",
@@ -219,7 +219,7 @@ public final class RescueService {
         } catch (IOException | RuntimeException e) {
             if (result.outcome() == Outcome.NOT_DATA_RELATED) {
                 source.restore();
-                STATE.markNotDataRelated(join.id());
+                STATE.markNotDataRelated(join.server(), join.id());
                 throw e;
             }
             // The player is already in the world with the rescued data: keep them in.
@@ -236,7 +236,7 @@ public final class RescueService {
         String shown = shown(join, folder);
         if (result.outcome() == Outcome.NOT_DATA_RELATED) {
             source.restore();
-            STATE.markNotDataRelated(join.id());
+            STATE.markNotDataRelated(join.server(), join.id());
             LOGGER.error(
                     "[{}] {} could not join, and the saved data is not the cause (even a minimal profile failed);"
                             + " nothing was changed. Diagnosis: {}",
@@ -279,7 +279,7 @@ public final class RescueService {
         RescueResult result =
                 new RescueResult(Trigger.T3, Outcome.NOT_DATA_RELATED, List.of(), List.of(), suspects, failure, 0);
         Incident incident = IncidentRecorder.record(context(join, folder, List.of()), result, Optional.empty());
-        STATE.markNotDataRelated(join.id());
+        STATE.markNotDataRelated(join.server(), join.id());
         LOGGER.error(
                 "[{}] {} could not join as a new player with no saved data, so the saved data is not the cause."
                         + " Diagnosis: {}",
