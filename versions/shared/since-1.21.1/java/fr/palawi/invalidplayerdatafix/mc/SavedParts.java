@@ -2,6 +2,7 @@ package fr.palawi.invalidplayerdatafix.mc;
 
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
+import fr.palawi.invalidplayerdatafix.core.ModInfo;
 import fr.palawi.invalidplayerdatafix.core.drops.DropProbe.Stack;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import java.util.Optional;
@@ -11,15 +12,23 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Reads saved stacks and effects with the game's codecs, which say what they cannot read. */
 final class SavedParts {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ModInfo.MOD_ID);
+
     private SavedParts() {}
 
     /** The stack, or an empty one when the game cannot read all of it. */
     static ItemStack whole(ServerPlayer player, Tag tag) {
         // Not ItemStack.parse, which also gives a stack that lost some of its content.
-        return ItemStack.CODEC.parse(ops(player), tag).result().orElse(ItemStack.EMPTY);
+        DataResult<ItemStack> decoded = ItemStack.CODEC.parse(ops(player), tag);
+        decoded.error()
+                .ifPresent(error ->
+                        LOGGER.warn("[{}] the game cannot read a restored stack: {}", ModInfo.MOD_ID, error.message()));
+        return decoded.result().orElse(ItemStack.EMPTY);
     }
 
     /** What became of a saved stack for which the game loaded {@code loaded}. */
