@@ -1,11 +1,11 @@
 # More checks of what the game drops while it loads a player (SPEC.md section 2, Silent drops),
 # dot-sourced by prod-smoke.ps1 after smoke-scenarios.ps1 and smoke-restore.ps1.
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
-# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-RconCommand, Get-RconAnswer,
-# Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Wait-JoinBotAfterFailure, Wait-ForLog,
-# Get-LatestLogLength, Get-LogSince, Get-PlayerIncidents, Get-PlayerDataFolder, Get-OfflineUuid,
-# Get-PlayerPosition, $shulkerBox, $shulkerBoxNbt; from smoke-restore.ps1: Invoke-RestoreJoin,
-# Get-IncidentReport, Get-EntryStatus; from smoke-recurring.ps1: Get-RecurringKey.
+# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-WithJoinBot, Invoke-RconCommand,
+# Get-RconAnswer, Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Get-LogSince, Get-PlayerIncidents,
+# Get-PlayerDataFolder, Get-OfflineUuid, Get-PlayerPosition, Get-EquipmentEntry, $shulkerBox,
+# $shulkerBoxNbt; from smoke-restore.ps1: Invoke-RestoreJoin, Get-IncidentReport, Get-EntryStatus;
+# from smoke-recurring.ps1: Get-RecurringKey.
 
 function Invoke-OlderDataCheck {
     # The player file of a 1.20.1 server, with an item of a removed mod in slot 17: the game
@@ -81,11 +81,7 @@ function Invoke-FullInventoryJoin {
     # S17Bot joins and gets a full inventory. Returns slot 17 as it was before, and the items on the ground.
     param([bool]$Fill)
     $player = 'S17Bot'
-    Set-PlayerModes -Player $player -Modes ''
-    $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player $player -StaySeconds 8
-    try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "$player\[[^\]]*\] logged in")) { throw "S17: $player never logged in." }
+    $join = Invoke-WithJoinBot -Id 'S17' -Player $player -Modes '' -Action {
         Start-Sleep -Seconds 1
         $slot = (Invoke-RconCommand -Command "data get entity $player Inventory[{Slot:17b}]").Trim()
         # Selectors want a point in every locale.
@@ -109,16 +105,9 @@ function Invoke-FullInventoryJoin {
             # 36 stacks fill what is left of the main inventory; the rest lands on the ground.
             Invoke-RconCommand -Command "give $player minecraft:dirt 2304" -Pattern "^Gave 2304 \[Dirt\] to $player" | Out-Null
         }
-    } catch {
-        $failure = $_
-        Wait-JoinBotAfterFailure -Bot $bot
-        throw $failure
+        @{ Slot = $slot; Dropped = $dropped }
     }
-    $output = Wait-JoinBot -Bot $bot
-    if ($output -notmatch 'left after staying') { throw "S17: $player could not stay: $output" }
-    Wait-ForLog -Offset $offset -Pattern "$player left the game" | Out-Null
-    Start-Sleep -Seconds 2
-    return @{ Slot = $slot; Dropped = $dropped; Log = (Get-LogSince -Offset $offset) }
+    return @{ Slot = $join.Result.Slot; Dropped = $join.Result.Dropped; Log = $join.Log }
 }
 
 function Invoke-DropAtFeetCheck {

@@ -403,31 +403,41 @@ function Get-SetupCommand {
     return $Step.Command
 }
 
-function Invoke-PrepareJoin {
-    param([hashtable]$Scenario, [string]$Modes, [bool]$RunSetup)
-    $player = $Scenario.Player
-    Set-PlayerModes -Player $player -Modes $Modes
+function Invoke-WithJoinBot {
+    # One whole join: the client enters, -Action runs while it is in (it gets the log offset of the
+    # join), and the client leaves by itself. The game announces that a player left and saves them
+    # in one go on the server thread, which also runs the RCON commands: an answer after that line
+    # means they are saved.
+    param([string]$Id, [string]$Player, [string]$Modes, [int]$StaySeconds = 8, [scriptblock]$Action)
+    Set-PlayerModes -Player $Player -Modes $Modes
     $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player $player -StaySeconds 8
+    $bot = Start-JoinBot -Player $Player -StaySeconds $StaySeconds
     try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "$player\[[^\]]*\] logged in")) { throw "$($Scenario.Id): $player never logged in while preparing." }
-        if ($RunSetup) {
-            foreach ($step in $Scenario.Setup) {
-                $command = Get-SetupCommand -Step $step
-                $answer = Invoke-RconCommand -Command $command -Pattern $step.Answer
-                Write-Host "  $($Scenario.Id) rcon> $command -> $($answer.Trim())"
-            }
-        }
+        if (-not (Wait-ForLog -Offset $offset -Pattern "$Player\[[^\]]*\] logged in")) { throw "${Id}: $Player never logged in." }
+        $result = & $Action $offset
     } catch {
         $failure = $_
         Wait-JoinBotAfterFailure -Bot $bot
         throw $failure
     }
     $output = Wait-JoinBot -Bot $bot
-    if ($output -notmatch 'left after staying') { throw "$($Scenario.Id): $player could not stay while preparing: $output" }
-    if (-not (Wait-ForLog -Offset $offset -Pattern "$player left the game")) { throw "$($Scenario.Id): $player never left." }
-    Start-Sleep -Seconds 2
-    return $offset
+    if ($output -notmatch 'left after staying') { throw "${Id}: $Player could not stay: $output" }
+    if (-not (Wait-ForLog -Offset $offset -Pattern "$Player left the game")) { throw "${Id}: $Player never left." }
+    Invoke-RconCommand -Command 'list' -Pattern 'players online' | Out-Null
+    return @{ Offset = $offset; Output = $output; Log = (Get-LogSince -Offset $offset); Result = $result }
+}
+
+function Invoke-PrepareJoin {
+    param([hashtable]$Scenario, [string]$Modes, [bool]$RunSetup)
+    $join = Invoke-WithJoinBot -Id "$($Scenario.Id) (preparing)" -Player $Scenario.Player -Modes $Modes -Action {
+        if (-not $RunSetup) { return }
+        foreach ($step in $Scenario.Setup) {
+            $command = Get-SetupCommand -Step $step
+            $answer = Invoke-RconCommand -Command $command -Pattern $step.Answer
+            Write-Host "  $($Scenario.Id) rcon> $command -> $($answer.Trim())"
+        }
+    }
+    return $join.Offset
 }
 
 function Get-PlayerPosition {
@@ -514,21 +524,13 @@ function Start-Operator {
 function Save-HostDataFixture {
     # SPEC.md scenario S8 fixture: a level.dat whose Data.Player holds the test attachment, written
     # by the game's own save while the test mod's host-data mode makes S8Bot the host player
-    # (Fabric 1.20.1 and 1.21.1 only; on 26.3 the host data is a player file).
+    # (Fabric only, and only where the host is in level.dat rather than in a player file).
     if ($Loader -ne 'fabric' -or $band.saveFormat.host -ne 'level.dat') { return 'S8 fixture: not on this band' }
-    Set-PlayerModes -Player 'S8Bot' -Modes 'host-data'
-    $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player 'S8Bot' -StaySeconds 10
-    try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "S8Bot\[[^\]]*\] logged in")) { throw 'S8Bot never logged in.' }
+    Invoke-WithJoinBot -Id 'S8' -Player 'S8Bot' -Modes 'host-data' -StaySeconds 10 -Action {
+        param([int]$JoinOffset)
         Invoke-RconCommand -Command 'save-all flush' -Pattern (Get-RconAnswer Save) | Out-Null
-        if (-not (Wait-ForLog -Offset $offset -Pattern 'wrote the data of S8Bot as the host player')) { throw 'S8: the test mod did not write the host data.' }
-    } catch {
-        $failure = $_
-        Wait-JoinBotAfterFailure -Bot $bot
-        throw $failure
-    }
-    Wait-JoinBot -Bot $bot | Out-Null
+        if (-not (Wait-ForLog -Offset $JoinOffset -Pattern 'wrote the data of S8Bot as the host player')) { throw 'S8: the test mod did not write the host data.' }
+    } | Out-Null
     $target = Join-Path $ProjectRoot "build/prod-smoke/fixtures/$BandId-$Loader/S8"
     New-Item -ItemType Directory -Path $target -Force | Out-Null
     foreach ($name in 'level.dat', 'level.dat_old') {

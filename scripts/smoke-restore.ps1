@@ -4,9 +4,8 @@
 # aside again in a new incident, then once the item exists again (the test mod's reinstall-item
 # mode, docs/TESTING.md), which must bring it back once.
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
-# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-RconCommand, Get-RconAnswer,
-# Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Wait-JoinBotAfterFailure, Wait-ForLog,
-# Get-LatestLogLength, Get-LogSince, Get-PlayerIncidents.
+# Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-WithJoinBot, Invoke-RconCommand,
+# Get-RconAnswer, Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Get-PlayerIncidents.
 
 function Get-BrickCount {
     # The bricks a player carries, counted by the game: "clear <player> <item> 0" removes nothing.
@@ -20,24 +19,11 @@ function Get-BrickCount {
 function Invoke-RestoreJoin {
     # Joins, counts the bricks while the player is in, and leaves.
     param([string]$ScenarioId, [string]$Player, [string]$Modes)
-    Set-PlayerModes -Player $Player -Modes $Modes
-    $offset = Get-LatestLogLength
-    $bot = Start-JoinBot -Player $Player -StaySeconds 8
-    try {
-        if (-not (Wait-ForLog -Offset $offset -Pattern "$Player\[[^\]]*\] logged in")) { throw "${ScenarioId}: $Player never logged in." }
+    $join = Invoke-WithJoinBot -Id $ScenarioId -Player $Player -Modes $Modes -Action {
         Start-Sleep -Seconds 2
-        $bricks = Get-BrickCount -Player $Player
-        $slot = (Invoke-RconCommand -Command "data get entity $Player Inventory[{Slot:17b}]").Trim()
-    } catch {
-        $failure = $_
-        Wait-JoinBotAfterFailure -Bot $bot
-        throw $failure
+        @{ Bricks = (Get-BrickCount -Player $Player); Slot = (Invoke-RconCommand -Command "data get entity $Player Inventory[{Slot:17b}]").Trim() }
     }
-    $output = Wait-JoinBot -Bot $bot
-    if ($output -notmatch 'left after staying') { throw "${ScenarioId}: $Player could not stay: $output" }
-    Wait-ForLog -Offset $offset -Pattern "$Player left the game" | Out-Null
-    Start-Sleep -Seconds 2
-    return @{ Bricks = $bricks; Slot = $slot; Log = (Get-LogSince -Offset $offset); Output = $output }
+    return @{ Bricks = $join.Result.Bricks; Slot = $join.Result.Slot; Log = $join.Log; Output = $join.Output }
 }
 
 function Get-IncidentReport {

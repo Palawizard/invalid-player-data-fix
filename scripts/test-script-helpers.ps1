@@ -446,6 +446,7 @@ try {
         $band = @{ compileTarget = '1.20.1'; saveFormat = @{ items = 'nbt'; equipment = 'slots'; host = 'level.dat' } }
         $calls = @{}
         function Get-LatestLogLength { return 0 }
+        function Get-LogSince { param([int]$Offset) return '' }
         function Start-JoinBot { param([string]$Player, [int]$StaySeconds) return @{ Player = $Player } }
         function Wait-JoinBot {
             param([hashtable]$Bot)
@@ -462,7 +463,7 @@ try {
         $scenario = @($scenarioDefinitions | Where-Object { $_.Setup })[0]
         $cases = @(
             @{ Name = 'refused setup'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; Refused = '.'; Expect = 'refused *' }
-            @{ Name = 'setup login'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; MissingLine = 'logged in'; Expect = '*never logged in while preparing.' }
+            @{ Name = 'setup login'; Run = { Invoke-PrepareJoin -Scenario $scenario -Modes '' -RunSetup $true }; MissingLine = 'logged in'; Expect = '* (preparing): * never logged in.' }
             @{ Name = 'refused op'; Run = { Start-Operator -StaySeconds 5 }; Refused = '^op '; Expect = 'refused op OpBot' }
             @{ Name = 'op login'; Run = { Start-Operator -StaySeconds 5 }; MissingLine = 'logged in'; Expect = 'OpBot never logged in.' }
             @{ Name = 'refused save'; Run = { Save-HostDataFixture }; Refused = '^save-all'; Expect = 'refused save-all flush' }
