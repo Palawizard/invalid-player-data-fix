@@ -11,4 +11,4 @@ Server logs of real smoke runs (`scripts/prod-smoke.ps1`, 2026-11-24), cut down 
 
 ## `0.1.0`
 
-What the 0.1.0 release wrote on a real Fabric 26.3 server on 2026-12-27, copied as it was: its config file, and its world folder after scenario S2 (one incident of `S2Bot`, one part set aside). `scripts/smoke-takeover.ps1` puts it in place to check that a later version takes it over (S19). Do not edit these files.
+What the 0.1.0 release wrote on a real Fabric 26.3 server on 2026-12-27, copied as it was: its config file, and its world folder after scenario S2 (one incident of `S2Bot`, one part set aside). `scripts/smoke-takeover.ps1` puts it in place to check that a later version leaves it alone next to the 0.1.0 JAR (S20), then takes it over (S19), and `FormerIncidentTest` in `core` restores its incident. Do not edit these files.

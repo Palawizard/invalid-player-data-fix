@@ -43,5 +43,5 @@ First release, for Minecraft 1.20.1 (Forge, Fabric), 1.21.1 and 26.3 (Forge, Fab
 - A vehicle that was set aside cannot be restored yet; its data is kept in the rescue folder for manual recovery.
 - No NeoForge build for 1.20.1.
 
-[Unreleased]: https://github.com/Palawizard/player-data-rescue/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Palawizard/player-data-rescue/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Palawizard/invalid-player-data-fix/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Palawizard/invalid-player-data-fix/releases/tag/v0.1.0
