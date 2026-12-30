@@ -1,7 +1,6 @@
 package fr.palawi.invalidplayerdatafix.core.restore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.palawi.invalidplayerdatafix.core.incident.WorldFolders;
@@ -11,10 +10,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -30,18 +31,19 @@ class WaitingPlayersTest {
     Path world;
 
     private final WaitingPlayers waiting = new WaitingPlayers();
+    private final List<UUID> failed = new ArrayList<>();
     private final WorldFolders folders = new WorldFolders(choice -> {});
 
     @Test
     void aBackupThatReplacesTheWorldIsReadByTheNextServer() throws IOException {
         Object first = new Object();
-        assertTrue(waiting.of(first, () -> folders.root(world)).isEmpty());
+        assertTrue(waiting(first, () -> folders.root(world)).isEmpty());
 
         Path former = world.resolve("playerdatarescue");
         copy(former);
         Restorer.queue(former, PLAYER, "20261227-132237", "all");
 
-        assertEquals(Set.of(PLAYER), waiting.of(new Object(), () -> folders.root(world)));
+        assertEquals(Set.of(PLAYER), waiting(new Object(), () -> folders.root(world)));
     }
 
     @Test
@@ -50,7 +52,7 @@ class WaitingPlayersTest {
                 new RestoreQueue.Item("20261227-132237", "key.pdrtest:broken"), List.of(), List.of());
         new RestorePending("20261230-120000", "absent", List.of(item), List.of()).write(world, PLAYER);
 
-        assertEquals(Set.of(PLAYER), waiting.of(new Object(), () -> world));
+        assertEquals(Set.of(PLAYER), waiting(new Object(), () -> world));
     }
 
     @Test
@@ -58,7 +60,7 @@ class WaitingPlayersTest {
         RestorePending.Loose stack = new RestorePending.Loose(new NbtCompound(), Optional.empty());
         new RestorePending("20261230-120000", "absent", List.of(), List.of(stack)).write(world, PLAYER);
 
-        assertEquals(Set.of(PLAYER), waiting.of(new Object(), () -> world));
+        assertEquals(Set.of(PLAYER), waiting(new Object(), () -> world));
     }
 
     @Test
@@ -72,24 +74,34 @@ class WaitingPlayersTest {
         Object server = new Object();
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("---------"));
         try {
-            assertThrows(IOException.class, () -> waiting.of(server, () -> root));
+            assertTrue(waiting(server, () -> root).isEmpty());
+            assertEquals(List.of(PLAYER), failed);
         } finally {
             Files.setPosixFilePermissions(folder, readable);
         }
 
-        assertEquals(Set.of(PLAYER), waiting.of(server, () -> root));
+        assertEquals(Set.of(PLAYER), waiting(server, () -> root));
     }
 
     /** A link to itself is a folder the disk cannot answer for. */
     @Test
     @EnabledOnOs({OS.LINUX, OS.MAC})
-    void aPlayerFolderTheDiskCannotReadIsNotTakenForAFile() throws IOException {
+    void aPlayerFolderTheDiskCannotReadDoesNotHideTheOthers() throws IOException {
         copy(world.resolve("root"));
         Path root = world.resolve("root");
-        Path broken = root.resolve("00000000-0000-0000-0000-000000000001");
+        UUID other = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Path broken = root.resolve(other.toString());
         Files.createSymbolicLink(broken, broken);
+        Restorer.queue(root, PLAYER, "20261227-132237", "all");
+        Object server = new Object();
 
-        assertThrows(IOException.class, () -> waiting.of(new Object(), () -> root));
+        assertEquals(Set.of(PLAYER), waiting(server, () -> root));
+        assertEquals(List.of(other), failed);
+
+        Files.delete(broken);
+        Files.createDirectory(broken);
+        Files.copy(RestoreQueue.file(root, PLAYER), RestoreQueue.file(root, other));
+        assertEquals(Set.of(PLAYER, other), waiting(server, () -> root));
     }
 
     @Test
@@ -100,17 +112,21 @@ class WaitingPlayersTest {
         Files.writeString(root.resolve("00000000-0000-0000-0000-000000000001"), "a file");
         Restorer.queue(root, PLAYER, "20261227-132237", "all");
 
-        assertEquals(Set.of(PLAYER), waiting.of(new Object(), () -> root));
+        assertEquals(Set.of(PLAYER), waiting(new Object(), () -> root));
     }
 
     @Test
     void oneServerReadsTheDiskOnce() throws IOException {
         Object server = new Object();
-        waiting.of(server, () -> world).add(PLAYER);
+        waiting(server, () -> world).add(PLAYER);
 
-        assertEquals(Set.of(PLAYER), waiting.of(server, () -> {
+        assertEquals(Set.of(PLAYER), waiting(server, () -> {
             throw new AssertionError("read again");
         }));
+    }
+
+    private Set<UUID> waiting(Object server, Supplier<Path> root) throws IOException {
+        return waiting.of(server, root, (player, failure) -> failed.add(player));
     }
 
     private static void copy(Path to) throws IOException {

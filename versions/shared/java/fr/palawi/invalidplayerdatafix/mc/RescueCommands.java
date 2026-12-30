@@ -107,9 +107,10 @@ public final class RescueCommands {
         List<String> names = new ArrayList<>();
         context.getSource().getServer().getPlayerList().getPlayers().forEach(p -> names.add(p.getScoreboardName()));
         try {
-            for (UUID id : IncidentFiles.players(root(context.getSource().getServer()))) {
-                names.add(id.toString());
-            }
+            IncidentFiles.players(
+                            root(context.getSource().getServer()),
+                            (id, failure) -> LOGGER.debug("[{}] cannot suggest {}", ModInfo.MOD_ID, id, failure))
+                    .forEach(id -> names.add(id.toString()));
         } catch (IOException e) {
             LOGGER.debug("[{}] no player suggestions", ModInfo.MOD_ID, e);
         }
@@ -179,42 +180,22 @@ public final class RescueCommands {
             Path root = root(c.getSource().getServer());
             List<UUID> players;
             if (argument == null) {
-                players = IncidentFiles.players(root);
-                if (players.isEmpty()) {
+                List<UUID> unreadable = new ArrayList<>();
+                players = IncidentFiles.players(root, (id, failure) -> {
+                    unreadable.add(id);
+                    sayUnreadable(c, id, failure);
+                });
+                if (players.isEmpty() && unreadable.isEmpty()) {
                     say(c, Component.literal("No player has an incident."));
                 }
             } else {
                 players = List.of(require(c, argument).id());
             }
             for (UUID id : players) {
-                List<Path> incidents = IncidentFiles.incidents(root, id);
-                if (incidents.isEmpty()) {
-                    continue;
-                }
-                List<IncidentFiles.Summary> summaries = new ArrayList<>();
-                for (Path incident : incidents) {
-                    summaries.add(IncidentFiles.read(incident));
-                }
-                String name = summaries.get(summaries.size() - 1).playerName();
-                long aside = summaries.stream()
-                        .mapToLong(s -> s.count(EntryStatus.QUARANTINED))
-                        .sum();
-                int waiting = RestoreQueue.read(root, id).size();
-                MutableComponent header = Component.literal(name + " (" + id + "): "
-                                + count(incidents.size(), "incident")
-                                + ", " + count(aside, "part") + " set aside"
-                                + (waiting > 0 ? ", " + count(waiting, "entry") + " to restore at the next join" : ""))
-                        .withStyle(ChatFormatting.GOLD);
-                say(c, header);
-                if (argument == null) {
-                    continue;
-                }
-                for (IncidentFiles.Summary s : summaries) {
-                    say(
-                            c,
-                            Component.literal("  " + s.folder() + " " + s.trigger() + ", "
-                                            + s.outcome().replace('_', ' ') + ": " + statusCounts(s) + " ")
-                                    .append(Texts.action("show", "/" + ROOT + " show " + id + " " + s.folder())));
+                try {
+                    listPlayer(c, root, id, argument != null);
+                } catch (IOException e) {
+                    sayUnreadable(c, id, e);
                 }
             }
             RecurringIssues records =
@@ -257,6 +238,48 @@ public final class RescueCommands {
             }
             return Math.max(1, players.size());
         });
+    }
+
+    private static void listPlayer(CommandContext<CommandSourceStack> c, Path root, UUID id, boolean detailed)
+            throws IOException {
+        List<Path> incidents = IncidentFiles.incidents(root, id);
+        if (incidents.isEmpty()) {
+            return;
+        }
+        List<IncidentFiles.Summary> summaries = new ArrayList<>();
+        for (Path incident : incidents) {
+            summaries.add(IncidentFiles.read(incident));
+        }
+        String name = summaries.get(summaries.size() - 1).playerName();
+        long aside = summaries.stream()
+                .mapToLong(s -> s.count(EntryStatus.QUARANTINED))
+                .sum();
+        int waiting = RestoreQueue.read(root, id).size();
+        MutableComponent header = Component.literal(name + " (" + id + "): "
+                        + count(incidents.size(), "incident")
+                        + ", " + count(aside, "part") + " set aside"
+                        + (waiting > 0 ? ", " + count(waiting, "entry") + " to restore at the next join" : ""))
+                .withStyle(ChatFormatting.GOLD);
+        say(c, header);
+        if (!detailed) {
+            return;
+        }
+        for (IncidentFiles.Summary s : summaries) {
+            say(
+                    c,
+                    Component.literal("  " + s.folder() + " " + s.trigger() + ", "
+                                    + s.outcome().replace('_', ' ') + ": " + statusCounts(s) + " ")
+                            .append(Texts.action("show", "/" + ROOT + " show " + id + " " + s.folder())));
+        }
+    }
+
+    /** One unreadable folder must not hide the other players. */
+    private static void sayUnreadable(CommandContext<CommandSourceStack> c, UUID id, IOException failure) {
+        LOGGER.error("[{}] could not read the incidents of {}", ModInfo.MOD_ID, id, failure);
+        say(
+                c,
+                Component.literal("The incidents of " + id + " could not be read; see the server log.")
+                        .withStyle(ChatFormatting.RED));
     }
 
     private static int show(CommandContext<CommandSourceStack> context) throws IOException {
@@ -419,7 +442,8 @@ public final class RescueCommands {
                 .orElseThrow(() -> new IllegalArgumentException("No incident for " + argument + "."));
     }
 
-    private static Path incidentFolder(CommandContext<CommandSourceStack> context, Player player, String incident) {
+    private static Path incidentFolder(CommandContext<CommandSourceStack> context, Player player, String incident)
+            throws IOException {
         try {
             return Restorer.incidentFolder(root(context.getSource().getServer()), player.id(), incident);
         } catch (IllegalArgumentException e) {

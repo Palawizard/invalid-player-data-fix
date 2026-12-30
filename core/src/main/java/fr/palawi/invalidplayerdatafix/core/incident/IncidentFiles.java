@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 /**
@@ -61,8 +62,11 @@ public final class IncidentFiles {
         }
     }
 
-    /** The players with at least one incident, by UUID. Throws when the disk fails to answer. */
-    public static List<UUID> players(Path root) throws IOException {
+    /**
+     * The players with a folder in the store, by UUID. One whose folder the disk fails to answer for
+     * is handed to {@code failed} and left out, so it does not hide the others.
+     */
+    public static List<UUID> players(Path root, BiConsumer<UUID, IOException> failed) throws IOException {
         if (!AtomicFiles.exists(root)) {
             return List.of();
         }
@@ -70,8 +74,15 @@ public final class IncidentFiles {
         try (Stream<Path> list = Files.list(root)) {
             for (Path dir : list.toList()) {
                 Optional<UUID> player = parseUuid(dir.getFileName().toString());
-                if (player.isPresent() && isFolder(dir)) {
-                    players.add(player.get());
+                if (player.isEmpty()) {
+                    continue;
+                }
+                try {
+                    if (isFolder(dir)) {
+                        players.add(player.get());
+                    }
+                } catch (IOException e) {
+                    failed.accept(player.get(), e);
                 }
             }
         }
@@ -88,34 +99,55 @@ public final class IncidentFiles {
         }
     }
 
+    /** True for a folder with a report. Throws when the disk fails to answer. */
+    public static boolean isIncident(Path folder) throws IOException {
+        return isFolder(folder) && AtomicFiles.exists(folder.resolve("report.json"));
+    }
+
     /** The incident folders of a player, oldest first. */
     public static List<Path> incidents(Path root, UUID player) throws IOException {
         Path dir = root.resolve(player.toString());
-        if (!Files.isDirectory(dir)) {
+        if (!isFolder(dir)) {
             return List.of();
         }
+        List<Path> incidents = new ArrayList<>();
         try (Stream<Path> list = Files.list(dir)) {
-            return list.filter(p -> Files.isRegularFile(p.resolve("report.json")))
-                    .sorted(Comparator.comparing(p -> p.getFileName().toString()))
-                    .toList();
+            for (Path folder : list.toList()) {
+                if (isIncident(folder)) {
+                    incidents.add(folder);
+                }
+            }
         }
+        incidents.sort(Comparator.comparing(p -> p.getFileName().toString()));
+        return incidents;
     }
 
     /**
      * A player of the store by UUID, or by the name their latest incident was written with
-     * (case ignored), for players who are not online.
+     * (case ignored), for players who are not online. Throws when nobody matches and the files of
+     * some players could not be read, since the name may be theirs.
      */
     public static Optional<UUID> findPlayer(Path root, String nameOrUuid) throws IOException {
         Optional<UUID> uuid = parseUuid(nameOrUuid);
         if (uuid.isPresent()) {
             return uuid;
         }
-        for (UUID player : players(root)) {
-            List<Path> incidents = incidents(root, player);
-            if (!incidents.isEmpty()
-                    && read(incidents.get(incidents.size() - 1)).playerName().equalsIgnoreCase(nameOrUuid)) {
-                return Optional.of(player);
+        List<IOException> failures = new ArrayList<>();
+        for (UUID player : players(root, (unread, failure) -> failures.add(failure))) {
+            try {
+                List<Path> incidents = incidents(root, player);
+                if (!incidents.isEmpty()
+                        && read(incidents.get(incidents.size() - 1))
+                                .playerName()
+                                .equalsIgnoreCase(nameOrUuid)) {
+                    return Optional.of(player);
+                }
+            } catch (IOException e) {
+                failures.add(e);
             }
+        }
+        if (!failures.isEmpty()) {
+            throw failures.get(0);
         }
         return Optional.empty();
     }

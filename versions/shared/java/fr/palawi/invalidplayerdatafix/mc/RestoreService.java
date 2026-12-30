@@ -259,9 +259,6 @@ public final class RestoreService {
             List<RestoreJoin.Drop> refused = new ArrayList<>();
             dropAtFeet(join, delivery.drops(), unread, refused);
             int restored = RestoreJoin.delivered(root(join), join.id(), delivery, unread, refused);
-            if (restored > 0) {
-                join.tellRestored(restored);
-            }
             if (restored + delivery.setAsideAgain() > 0) {
                 LOGGER.warn(
                         "[{}] {} joined with {} restored entr{}, {} set aside again",
@@ -270,6 +267,9 @@ public final class RestoreService {
                         restored,
                         restored == 1 ? "y" : "ies",
                         delivery.setAsideAgain());
+            }
+            if (restored > 0) {
+                RescueService.send(join, "the restore message", () -> join.tellRestored(restored));
             }
             forgetIfDone(join);
         } catch (IOException | RuntimeException e) {
@@ -334,6 +334,13 @@ public final class RestoreService {
     }
 
     private static Set<UUID> waiting(Object server, Path world) throws IOException {
-        return WAITING.of(server, () -> WorldFolder.store(world).root());
+        return WAITING.of(
+                server,
+                () -> WorldFolder.store(world).root(),
+                (player, failure) -> LOGGER.error(
+                        "[{}] could not read whether {} has a restore waiting; looking again at the next join",
+                        ModInfo.MOD_ID,
+                        player,
+                        failure));
     }
 }

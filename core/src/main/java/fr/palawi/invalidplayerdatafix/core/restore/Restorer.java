@@ -91,12 +91,12 @@ public final class Restorer {
     }
 
     /** The folder of {@code incident}, refused unless it is a real incident of this player. */
-    public static Path incidentFolder(Path root, UUID player, String incident) {
+    public static Path incidentFolder(Path root, UUID player, String incident) throws IOException {
         if (!incident.matches(INCIDENT_NAME)) {
             throw new IllegalArgumentException("no incident " + incident);
         }
         Path folder = root.resolve(player.toString()).resolve(incident);
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!IncidentFiles.isIncident(folder)) {
             throw new IllegalArgumentException("no incident " + incident + " for this player");
         }
         return folder;

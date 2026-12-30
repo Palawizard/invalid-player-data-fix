@@ -8,12 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.palawi.invalidplayerdatafix.core.incident.EntryStatus;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /** The commands of SPEC.md section 7 on S1Bot's set-aside slot 17 ({@link RestoreBench}). */
@@ -129,6 +132,27 @@ class RestorerTest {
         assertEquals(Optional.of(PLAYER), IncidentFiles.findPlayer(bench.root, PLAYER.toString()));
         assertEquals(Optional.of(PLAYER), IncidentFiles.findPlayer(bench.root, "s1bot"));
         assertEquals(Optional.empty(), IncidentFiles.findPlayer(bench.root, "Nobody"));
+    }
+
+    /** A link to itself is a folder the disk cannot answer for. */
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aFolderTheDiskCannotReadOnlyMattersWhenTheNameMayBeItsOwn() throws Exception {
+        Path broken = bench.root.resolve("00000000-0000-0000-0000-000000000001");
+        Files.createSymbolicLink(broken, broken);
+
+        assertEquals(Optional.of(PLAYER), IncidentFiles.findPlayer(bench.root, "S1Bot"));
+        assertThrows(IOException.class, () -> IncidentFiles.findPlayer(bench.root, "Nobody"));
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void anIncidentTheDiskCannotReadIsNotTakenForAMissingOne() throws Exception {
+        Path folder = bench.root.resolve(PLAYER.toString()).resolve("20200101-000000");
+        Files.createSymbolicLink(folder, folder);
+
+        assertThrows(IOException.class, () -> IncidentFiles.incidents(bench.root, PLAYER));
+        assertThrows(IOException.class, () -> Restorer.incidentFolder(bench.root, PLAYER, "20200101-000000"));
     }
 
     @Test
