@@ -294,7 +294,8 @@ public final class RescueCommands {
             }
             say(context, line);
         }
-        say(context, Component.literal("Next step: " + s.nextStep()));
+        // An incident of 0.1.0 names the command of that version.
+        say(context, Component.literal("Next step: " + s.nextStep().replace("/pdrescue ", "/playerdatafix ")));
         return 1;
     }
 
