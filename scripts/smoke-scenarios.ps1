@@ -582,6 +582,8 @@ function Invoke-DisabledCheck {
     $offset = Get-LatestLogLength
     Set-PlayerModes -Player $player -Modes 'attach,placement-rejects-attachment'
     $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
+    # The client can lose the connection before the server logs why.
+    if (-not (Wait-ForLog -Offset $offset -Pattern "$player left the game")) { throw "S21: $player never left." }
     $log = Get-LogSince -Offset $offset
     if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S21: the join of $player did not hit the test mod failure." }
     if ((Get-JoinOutcome -BotOutput $output -Player $player -ServerLog $log).Outcome -ne 'invalid') { throw "S21: $player did not get the disconnect of the game: $output" }
