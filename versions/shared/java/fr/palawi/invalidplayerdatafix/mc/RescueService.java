@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +47,9 @@ public final class RescueService {
     private static LoaderBridge bridge;
     private static RescueConfig config = RescueConfig.DEFAULTS;
     private static final RescueState STATE = new RescueState();
-    private static final Map<UUID, Unreadable> UNREADABLE = new HashMap<>();
+    /** On 26.3 the first read of a join can run on a network thread. */
+    private static final Map<UUID, Unreadable> UNREADABLE = new ConcurrentHashMap<>();
+
     private static final Set<Object> FAILED_ATTEMPTS = Collections.newSetFromMap(new WeakHashMap<>());
 
     private RescueService() {}
@@ -299,7 +301,7 @@ public final class RescueService {
     }
 
     /**
-     * The game could not parse a player file while reading it (T2). Backs up both files before
+     * The game could not load a player file while reading it (T2). Backs up both files before
      * any save can replace them. {@code gameReadsOld} is true on 1.21.1 and 26.3, where the game reads
      * {@code .dat_old} itself whatever the config says. On 1.20.1 it does not, and the returned
      * file is the {@code .dat_old} the band loads instead, when it is readable and the fallback is on.
@@ -316,10 +318,12 @@ public final class RescueService {
                 return Optional.ofNullable(known.fallback());
             }
             Path main = playerDirectory.resolve(id + ".dat");
-            Optional<NbtFormatException> error = SourceFiles.unreadable(main);
-            if (error.isEmpty()) {
+            Optional<NbtFormatException> parseError = SourceFiles.unreadable(main);
+            if (parseError.isEmpty() && SourceFiles.readable(main).isEmpty()) {
                 return Optional.empty();
             }
+            NbtFormatException error = parseError.orElseGet(
+                    () -> new NbtFormatException("the game could not load it, although its format is valid"));
             Path old = SourceFiles.old(main);
             Path folder = WorldFolder.store(worldDirectory).create(id, LocalDateTime.now());
             List<String> originals = IncidentStore.backup(folder, List.of(main, old));
@@ -328,12 +332,12 @@ public final class RescueService {
             Outcome outcome =
                     oldReadable && (gameReadsOld || modReadsOld) ? Outcome.PREVIOUS_SAVE : Outcome.UNREADABLE_FILE;
             Path fallback = modReadsOld ? old : null;
-            UNREADABLE.put(id, new Unreadable(folder, originals, outcome, error.get(), Instant.now(), fallback));
+            UNREADABLE.put(id, new Unreadable(folder, originals, outcome, error, Instant.now(), fallback));
             LOGGER.warn(
                     "[{}] the player file of {} cannot be read ({}); both files are backed up in {}",
                     ModInfo.MOD_ID,
                     name,
-                    error.get().getMessage(),
+                    error.getMessage(),
                     folder);
             return Optional.ofNullable(fallback);
         } catch (IOException | RuntimeException e) {
@@ -355,18 +359,22 @@ public final class RescueService {
 
     /**
      * The game could not load the {@code .dat_old} of a pending T2 that this mod can read: the player
-     * starts from scratch. {@code failure} is null when only the game's own log line has it.
+     * starts from scratch. {@code failure} is null on 1.21.1 and 26.3, where the game keeps it to itself.
      */
     public static void previousSaveFailed(UUID id, String name, Exception failure) {
-        Unreadable known = UNREADABLE.get(id);
-        if (known == null || known.outcome() != Outcome.PREVIOUS_SAVE) {
-            return;
-        }
-        LOGGER.error("[{}] could not load the previous save of {}", ModInfo.MOD_ID, name, failure);
-        UNREADABLE.put(
-                id,
-                new Unreadable(
-                        known.folder(), known.originals(), Outcome.UNREADABLE_FILE, known.error(), known.time(), null));
+        UNREADABLE.computeIfPresent(id, (key, known) -> {
+            if (known.outcome() != Outcome.PREVIOUS_SAVE) {
+                return known;
+            }
+            LOGGER.error(
+                    "[{}] the previous save of {} could not be loaded either{}",
+                    ModInfo.MOD_ID,
+                    name,
+                    failure == null ? "; the game does not say why" : "",
+                    failure);
+            return new Unreadable(
+                    known.folder(), known.originals(), Outcome.UNREADABLE_FILE, known.error(), known.time(), null);
+        });
     }
 
     /**
@@ -433,7 +441,7 @@ public final class RescueService {
     static void saveAndPrune(GameJoin join) {
         try {
             join.save();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             // The game saves the player again later, at the latest when they leave.
             LOGGER.error("[{}] {} was rescued, but saving them right away failed", ModInfo.MOD_ID, join.name(), e);
         }

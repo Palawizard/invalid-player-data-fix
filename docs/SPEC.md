@@ -16,7 +16,7 @@ Both sources are handled. In every flow below, the *source file* is whichever ap
 | Id | Situation | Vanilla outcome (verify per band) |
 |---|---|---|
 | T1 | Reading or decoding the player data throws while the player is loaded or placed. | Disconnect with "Invalid player data". The log shows `Couldn't place player in world`. |
-| T2 | The source file exists and is not empty, but cannot be parsed (truncated or corrupted gzip or NBT). | Depends on the version. The player may be created fresh, and the next save overwrites the original. |
+| T2 | The source file exists and is not empty, but cannot be parsed (truncated or corrupted gzip or NBT), or the game fails to load it for a reason of its own. | Depends on the version. The player may be created fresh, and the next save overwrites the original. |
 | T3 | Code that runs during placement throws because of the player's data, for example a mod reacting to one of its attachments on login. | Same as T1. |
 | T4 | The data holds an entry that the game drops while it loads the player, without failing the join (§2, Silent drops). | The player joins. The entry is lost at the next save, and nobody in the game is told. |
 

@@ -145,6 +145,19 @@ class RescueServiceTest {
         assertFalse(Files.exists(RestorePending.file(root(), player)));
     }
 
+    @Test
+    void aFileOnlyTheGameCannotLoadIsBackedUpToo() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, "1.20.1-fabric/S1Bot.dat");
+        RescueService.onUnreadableFile(player, join.name(), join.file.getParent(), world, false);
+        join.placed = true;
+
+        RescueService.onLoginFinished(join);
+
+        assertEquals("unreadable_file", onlyIncident().outcome());
+        assertEquals(
+                -1, Files.mismatch(join.file, onlyFolder().resolve("original").resolve(player + ".dat")));
+    }
+
     /** A join on 1.20.1 whose {@code .dat} is cut in half, with a readable {@code .dat_old}. */
     private FakeJoin unreadable() throws IOException {
         FakeJoin join = new FakeJoin(server, world, player, "1.20.1-fabric/S5Bot.dat");
