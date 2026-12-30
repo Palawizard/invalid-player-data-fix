@@ -1,18 +1,5 @@
 pluginManagement {
-    repositories {
-        // A repository that answers with an error stops the lookup instead of passing it on, so
-        // the toolchain and Spotless plugins skip the Fabric and Central repositories.
-        exclusiveContent {
-            forRepository { gradlePluginPortal() }
-            filter {
-                includeGroupAndSubgroups 'org.gradle.toolchains'
-                includeGroupAndSubgroups 'com.diffplug.spotless'
-            }
-        }
-        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
-        mavenCentral()
-        gradlePluginPortal()
-    }
+    apply from: '../shared/fabric-plugins.gradle', to: it
 }
 
 plugins {
