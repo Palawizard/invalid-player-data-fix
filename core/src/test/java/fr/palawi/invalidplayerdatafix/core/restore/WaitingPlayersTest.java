@@ -80,6 +80,29 @@ class WaitingPlayersTest {
         assertEquals(Set.of(PLAYER), waiting.of(server, () -> root));
     }
 
+    /** A link to itself is a folder the disk cannot answer for. */
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aPlayerFolderTheDiskCannotReadIsNotTakenForAFile() throws IOException {
+        copy(world.resolve("root"));
+        Path root = world.resolve("root");
+        Path broken = root.resolve("00000000-0000-0000-0000-000000000001");
+        Files.createSymbolicLink(broken, broken);
+
+        assertThrows(IOException.class, () -> waiting.of(new Object(), () -> root));
+    }
+
+    @Test
+    void onlyFoldersNamedAfterAPlayerAreRead() throws IOException {
+        copy(world.resolve("root"));
+        Path root = world.resolve("root");
+        Files.createDirectories(root.resolve("notes"));
+        Files.writeString(root.resolve("00000000-0000-0000-0000-000000000001"), "a file");
+        Restorer.queue(root, PLAYER, "20261227-132237", "all");
+
+        assertEquals(Set.of(PLAYER), waiting.of(new Object(), () -> root));
+    }
+
     @Test
     void oneServerReadsTheDiskOnce() throws IOException {
         Object server = new Object();

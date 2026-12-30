@@ -13,7 +13,9 @@ import fr.palawi.invalidplayerdatafix.core.restore.RestoreMerge;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -59,19 +61,31 @@ public final class IncidentFiles {
         }
     }
 
-    /** The players with at least one incident, by UUID. */
+    /** The players with at least one incident, by UUID. Throws when the disk fails to answer. */
     public static List<UUID> players(Path root) throws IOException {
         if (!AtomicFiles.exists(root)) {
             return List.of();
         }
         List<UUID> players = new ArrayList<>();
         try (Stream<Path> list = Files.list(root)) {
-            for (Path dir : list.filter(Files::isDirectory).toList()) {
-                parseUuid(dir.getFileName().toString()).ifPresent(players::add);
+            for (Path dir : list.toList()) {
+                Optional<UUID> player = parseUuid(dir.getFileName().toString());
+                if (player.isPresent() && isFolder(dir)) {
+                    players.add(player.get());
+                }
             }
         }
         players.sort(Comparator.comparing(UUID::toString));
         return players;
+    }
+
+    /** Unlike {@code Files.isDirectory}, does not take a disk error for a missing folder. */
+    private static boolean isFolder(Path path) throws IOException {
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class).isDirectory();
+        } catch (NoSuchFileException e) {
+            return false;
+        }
     }
 
     /** The incident folders of a player, oldest first. */
