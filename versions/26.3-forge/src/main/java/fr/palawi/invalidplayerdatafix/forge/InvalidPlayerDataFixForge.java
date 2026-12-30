@@ -5,15 +5,11 @@ import fr.palawi.invalidplayerdatafix.mc.PlayerLoadingEvent;
 import fr.palawi.invalidplayerdatafix.mc.RescueService;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.fml.common.Mod;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Mod(ModInfo.MOD_ID)
 public final class InvalidPlayerDataFixForge {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ModInfo.MOD_ID);
-
     public InvalidPlayerDataFixForge() {
-        RescueService.init(new ForgeBridge());
+        RescueService.init(new ForgeBridge(), "26.3");
         // As PrepareSpawnTask$Ready#spawn: only when the player has saved data.
         PlayerLoadingEvent.set((server, player, hasData) -> {
             if (hasData) {
@@ -23,6 +19,5 @@ public final class InvalidPlayerDataFixForge {
                         player.getUUID().toString());
             }
         });
-        LOGGER.info(ModInfo.loadedLine("forge", "26.3"));
     }
 }

@@ -18,8 +18,14 @@ public interface HeldPackets {
     /** Forgets the packets kept back and stops holding. Does nothing when not holding. */
     void invalidplayerdatafix$drop();
 
+    /**
+     * Only while the mod is on: next to 0.1.0, the rescue of that version ends the login method
+     * before the release of this one, and the client would wait for its packets until it times out.
+     */
     static void hold(Connection connection) {
-        ((HeldPackets) connection).invalidplayerdatafix$hold();
+        if (RescueService.active()) {
+            ((HeldPackets) connection).invalidplayerdatafix$hold();
+        }
     }
 
     static void release(Connection connection) {

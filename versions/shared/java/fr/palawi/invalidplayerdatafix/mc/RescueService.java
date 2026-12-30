@@ -61,7 +61,8 @@ public final class RescueService {
             Instant time,
             Path fallback) {}
 
-    public static void init(LoaderBridge loader) {
+    /** Starts the mod, unless 0.1.0 is installed next to it; {@code band} is only for the log. */
+    public static void init(LoaderBridge loader, String band) {
         if (loader.mods().isInstalled(FormerName.MOD_ID)) {
             LOGGER.error(
                     "[{}] this mod was called Player Data Rescue before, and that version is still installed; this"
@@ -71,14 +72,11 @@ public final class RescueService {
             return;
         }
         bridge = loader;
-        FormerName.Choice file = FormerName.takeOver(
-                loader.configDirectory().resolve(RescueConfig.FILE_NAME),
-                loader.configDirectory().resolve(FormerName.MOD_ID + ".json"));
-        file.moved().ifPresent(moved -> LOGGER.info("[{}] config: {}", ModInfo.MOD_ID, moved));
-        file.problem().ifPresent(problem -> LOGGER.warn("[{}] config: {}", ModInfo.MOD_ID, problem));
-        RescueConfig.Loaded loaded = RescueConfig.load(file.path());
+        RescueConfig.Loaded loaded = RescueConfig.open(loader.configDirectory());
+        loaded.moved().ifPresent(moved -> LOGGER.info("[{}] config: {}", ModInfo.MOD_ID, moved));
         loaded.warnings().forEach(warning -> LOGGER.warn("[{}] config: {}", ModInfo.MOD_ID, warning));
         config = loaded.config();
+        LOGGER.info(ModInfo.loadedLine(loader.loaderName(), band));
     }
 
     static boolean active() {

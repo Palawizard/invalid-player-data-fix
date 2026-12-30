@@ -46,7 +46,11 @@ public final class RescueCommands {
     /** A player of the store: the UUID the incidents are filed under and the name to show. */
     private record Player(UUID id, String name, Optional<ServerPlayer> online) {}
 
+    /** Not while the mod is off next to 0.1.0: it would answer that nobody has an incident. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        if (RescueService.bridge() == null) {
+            return;
+        }
         dispatcher.register(Commands.literal(ROOT)
                 .requires(source -> Texts.allowed(source, RescueService.config().commandPermissionLevel()))
                 .then(Commands.literal("list")

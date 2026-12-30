@@ -11,6 +11,7 @@ import net.minecraft.world.level.storage.PlayerDataStorage;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -33,11 +34,12 @@ abstract class PlayerDataStorageMixin {
     private void invalidplayerdatafix$unreadable(
             NameAndId player, String suffix, CallbackInfoReturnable<Optional<CompoundTag>> cir) {
         if (".dat".equals(suffix)) {
-            RescueService.onUnreadableFile(player.id(), player.name(), playerDir.toPath(), worldDirectory(), true);
+            RescueService.onUnreadableFile(player.id(), player.name(), playerDir.toPath(), invalidplayerdatafix$worldDirectory(), true);
         }
     }
 
-    private Path worldDirectory() {
+    @Unique
+    private Path invalidplayerdatafix$worldDirectory() {
         Path world = playerDir.toPath();
         for (String ignored : LevelResource.PLAYER_DATA_DIR.id().split("/")) {
             world = world.getParent();
