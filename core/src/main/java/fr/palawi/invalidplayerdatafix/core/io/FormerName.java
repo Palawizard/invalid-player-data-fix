@@ -3,7 +3,9 @@ package fr.palawi.invalidplayerdatafix.core.io;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Optional;
 
 /**
@@ -25,36 +27,48 @@ public final class FormerName {
 
     /**
      * Moves {@code former} to {@code current} when only {@code former} exists. When both exist,
-     * {@code current} is used. When the move fails, {@code former} is used where it is.
+     * {@code current} is used. When the disk refuses, {@code former} is used where it is, unless
+     * {@code current} is known to exist.
      */
     public static Choice takeOver(Path current, Path former) {
-        if (!exists(former)) {
-            return new Choice(current, Optional.empty(), Optional.empty());
-        }
-        if (exists(current)) {
-            return new Choice(
-                    current,
-                    Optional.empty(),
-                    Optional.of(former + " is from before the mod was renamed and is not read, because " + current
-                            + " exists too; it is left as it is"));
-        }
+        boolean currentExists = false;
         try {
+            currentExists = exists(current);
+            if (!exists(former)) {
+                return new Choice(current, Optional.empty(), Optional.empty());
+            }
+            if (currentExists) {
+                return new Choice(
+                        current,
+                        Optional.empty(),
+                        Optional.of(former + " is from before the mod was renamed and is not read, because " + current
+                                + " exists too; it is left as it is"));
+            }
             Files.move(former, current);
             return new Choice(
                     current,
                     Optional.of("moved " + former + " to " + current.getFileName() + ", the new name of the mod"),
                     Optional.empty());
         } catch (IOException | SecurityException e) {
+            Path used = currentExists ? current : former;
             return new Choice(
-                    former,
+                    used,
                     Optional.empty(),
-                    Optional.of("could not move " + former + " to " + current + " (" + e
-                            + "); it is used where it is until the next start"));
+                    Optional.of("could not move " + former + " to " + current + " (" + e + "); " + used
+                            + " is used until the next start"));
         }
     }
 
-    /** A link counts as the path itself, also when its target is missing. */
-    private static boolean exists(Path path) {
-        return Files.exists(path, LinkOption.NOFOLLOW_LINKS);
+    /**
+     * A link counts as the path itself, also when its target is missing. {@code Files.exists} would
+     * also say no when the disk fails to answer, and the files of 0.1.0 would then be left behind.
+     */
+    private static boolean exists(Path path) throws IOException {
+        try {
+            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return true;
+        } catch (NoSuchFileException e) {
+            return false;
+        }
     }
 }

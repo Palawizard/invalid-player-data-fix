@@ -8,12 +8,14 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
+import fr.palawi.invalidplayerdatafix.core.io.FormerName;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * {@code config/invalidplayerdatafix.json} (SPEC.md section 8, ADR-005). Missing keys get their
@@ -37,8 +39,23 @@ public record RescueConfig(
     private static final Gson GSON =
             new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /** The values in use and what was wrong with the file, if anything. */
-    public record Loaded(RescueConfig config, List<String> warnings) {}
+    /**
+     * @param config the values in use
+     * @param moved the file of 0.1.0 that was taken over, for the log
+     * @param warnings what was wrong with the file, if anything
+     */
+    public record Loaded(RescueConfig config, Optional<String> moved, List<String> warnings) {}
+
+    /** Loads the file of this directory, taken over from 0.1.0 when only that version wrote one. */
+    public static Loaded open(Path directory) {
+        FormerName.Choice file =
+                FormerName.takeOver(directory.resolve(FILE_NAME), directory.resolve(FormerName.MOD_ID + ".json"));
+        Loaded loaded = load(file.path());
+        List<String> warnings = new ArrayList<>();
+        file.problem().ifPresent(warnings::add);
+        warnings.addAll(loaded.warnings());
+        return new Loaded(loaded.config(), file.moved(), warnings);
+    }
 
     public static Loaded load(Path file) {
         List<String> warnings = new ArrayList<>();
@@ -49,13 +66,13 @@ public record RescueConfig(
                 JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
                 if (!parsed.isJsonObject()) {
                     warnings.add(file + " is not a JSON object; using the defaults and leaving the file as it is");
-                    return new Loaded(DEFAULTS, warnings);
+                    return new Loaded(DEFAULTS, Optional.empty(), warnings);
                 }
                 json = parsed.getAsJsonObject();
             } catch (IOException | JsonParseException e) {
                 warnings.add("cannot read " + file + " (" + e.getMessage()
                         + "); using the defaults and leaving the file as it is");
-                return new Loaded(DEFAULTS, warnings);
+                return new Loaded(DEFAULTS, Optional.empty(), warnings);
             }
         }
         Reader reader = new Reader(json, warnings);
@@ -76,7 +93,7 @@ public record RescueConfig(
                 warnings.add("cannot write " + file + ": " + e.getMessage());
             }
         }
-        return new Loaded(config, warnings);
+        return new Loaded(config, Optional.empty(), warnings);
     }
 
     private static final class Reader {

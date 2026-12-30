@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class FormerNameTest {
@@ -88,6 +90,22 @@ class FormerNameTest {
         assertTrue(choice.problem().orElseThrow().contains("could not move"));
         assertArrayEquals(SAVED, Files.readAllBytes(former.resolve("report.json")));
         assertFalse(Files.exists(unreachable));
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aDiskErrorIsNotTakenForAnAbsentFolder() throws IOException {
+        // Looking below a regular file is an error on Linux and macOS, and "no such file" on Windows.
+        write(world.resolve("file"), SAVED);
+        Path unreadable = world.resolve("file/" + FormerName.MOD_ID);
+
+        FormerName.Choice choice = FormerName.takeOver(current, unreadable);
+
+        assertEquals(unreadable, choice.path());
+        assertTrue(choice.problem().orElseThrow().contains("until the next start"));
+
+        write(current.resolve("report.json"), SAVED);
+        assertEquals(current, FormerName.takeOver(current, unreadable).path(), "the new folder is in use already");
     }
 
     private static void write(Path file, byte[] content) throws IOException {
