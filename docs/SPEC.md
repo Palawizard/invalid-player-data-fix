@@ -159,6 +159,16 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 - Retention keeps the latest `maxIncidentsPerPlayer` incidents (default 20). Incidents that still have an entry that can be restored (`quarantined` or `restore_failed`) are never pruned automatically.
 - An entry's status is `quarantined`, `restored`, `dismissed`, `restore_failed` or `set_aside_again` (§7.1).
 
+### 6.1 Files of 0.1.0
+
+0.1.0 was called Player Data Rescue and wrote `config/playerdatarescue.json` and `<world>/playerdatarescue/` (ADR-PDR-016). The config file is taken over when the mod starts, the folder of a world at the first join or command that needs it. The same rules apply to both:
+
+- Only the old one exists: it is moved to the new name as a whole. No file in it is changed, and the log says what was moved.
+- Both exist: the new one is used. The old one is neither read nor changed, and the log warns about it.
+- The move fails: the old one is used where it is until the next start, and the log warns about it.
+
+When the 0.1.0 JAR is installed next to this version, this version logs an error and stays off. It then moves nothing and rescues nobody.
+
 ## 7. Commands
 
 The root command is `/playerdatafix`. The permission level is configurable (default 3). The console can run every command.
@@ -235,6 +245,7 @@ Each scenario maps to automated tests: fixture tests, or the production-JAR smok
 | S16 | S15, then the test mod's placement accepts the attachment again. | An operator runs `restore` for the whole inventory twice, and P joins after each. | The stacks come back once, in their slots, and the second restore says the entry is already restored. The data before the restore is backed up in a new incident. |
 | S17 | P has a shulker box in slot 17 that holds an item from mod X and a vanilla item, and X is removed. | P joins. | 1.21.1 and 26.3: slot 17 is empty, and the shulker box is quarantined with both items, with the suspect X (not installed). 1.20.1: the shulker box stays in its slot with its content unchanged, and there is no entry for it. |
 | S18 | P's data holds a capability, an attachment (NeoForge or Fabric API) or a `mod:key` of mod X, and X is removed. | P joins. | That key is quarantined with the suspect X (not installed). Everything else stays. |
+| S19 | The config file and the world folder of 0.1.0, with one incident. | The server starts with this version, and an operator runs `list` for the player of that incident. | Both have the new name and the same files, nothing is left under the old name, and the incident is listed. |
 
 ## Glossary
 

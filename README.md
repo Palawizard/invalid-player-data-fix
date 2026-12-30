@@ -56,6 +56,8 @@ Server-side only: clients do not need it, and it also works in singleplayer. It 
 2. Put it in the server's `mods` folder (in singleplayer, the client's `mods` folder).
 3. Start the server once to create `config/invalidplayerdatafix.json`.
 
+Coming from 0.1.0, when the mod was called Player Data Rescue: remove the `player-data-rescue` JAR, or this version stays off. Your config file and the rescues in your worlds move to the new name by themselves, and `/pdrescue` is now `/playerdatafix`.
+
 Java 17 for 1.20.1, 21 for 1.21.1 and 25 for 26.3, as Minecraft itself requires. Support for more Minecraft versions is planned in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Usage

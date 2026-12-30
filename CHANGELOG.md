@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Player Data Rescue are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to Invalid Player Data Fix are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
@@ -11,6 +11,9 @@ All notable changes to Player Data Rescue are listed here. The format follows [K
 
 ### Changed
 
+- The mod is now called Invalid Player Data Fix. It was Player Data Rescue in 0.1.0. Remove the old JAR when you update: with both installed, the new version stays off.
+- `/pdrescue` is now `/playerdatafix`.
+- `config/playerdatarescue.json` and `<world>/playerdatarescue/` move to `config/invalidplayerdatafix.json` and `<world>/invalidplayerdatafix/`, with every rescue made by 0.1.0. When both names exist, the new one is used and the old one is left as it is.
 - Restoring an item whose mod is still missing sets it aside again in a new incident instead of losing it.
 
 ### Fixed
