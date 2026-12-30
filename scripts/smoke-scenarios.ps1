@@ -582,11 +582,14 @@ function Invoke-DisabledCheck {
     $offset = Get-LatestLogLength
     Set-PlayerModes -Player $player -Modes 'attach,placement-rejects-attachment'
     $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
-    # The client can lose the connection before the server logs why.
     if (-not (Wait-ForLog -Offset $offset -Pattern "$player left the game")) { throw "S21: $player never left." }
     $log = Get-LogSince -Offset $offset
     if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S21: the join of $player did not hit the test mod failure." }
-    if ((Get-JoinOutcome -BotOutput $output -Player $player -ServerLog $log).Outcome -ne 'invalid') { throw "S21: $player did not get the disconnect of the game: $output" }
+    # The game logs this line only where it disconnects with "Invalid player data". The reason itself
+    # is not always seen: Connection.disconnect closes the channel before it stores the reason, so the
+    # server can log "Disconnected", and the client is still writing when its socket closes.
+    if ($log -notmatch "Couldn't place player in world" -or $log -notmatch "$player lost connection: (Invalid player data|Disconnected)" -or
+        $output -match 'left after staying') { throw "S21: the game did not disconnect ${player}: $output" }
     # The timing line comes from the option of this smoke test, not from a rescue.
     $logged = @($log -split "`r?`n" | Where-Object { $_.Contains('[invalidplayerdatafix]') -and $_ -notmatch 'normal path for' })
     if ($logged.Count -gt 0) { throw "S21: the mod is disabled and still logs: $($logged -join ' | ')" }
