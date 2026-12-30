@@ -50,7 +50,7 @@ final class AttemptTarget implements RescueTarget {
             // A packet the game sends can still throw here, as it would inside the placement.
             HeldPackets.release(connection);
         } catch (Exception | LinkageError e) {
-            Join1201.discard(players, player);
+            ServerJoin.discard(players, player);
             HeldPackets.drop(connection);
             throw e;
         }
