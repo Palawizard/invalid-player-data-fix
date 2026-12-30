@@ -18,6 +18,11 @@ final class NeoForgeBridge implements LoaderBridge, ModResolver {
     }
 
     @Override
+    public String attachmentContainer() {
+        return "neoforge:attachments";
+    }
+
+    @Override
     public String loaderVersion() {
         return version("neoforge");
     }

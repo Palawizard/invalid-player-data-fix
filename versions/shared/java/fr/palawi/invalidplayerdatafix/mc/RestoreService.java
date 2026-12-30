@@ -123,7 +123,12 @@ public final class RestoreService {
                         RescueService.bridge().modVersion()),
                 List.of());
         Optional<RestoreJoin.Prepared> prepared = RestoreJoin.prepare(
-                root, context, current.get(), source.backupFiles(), sha(source), attachmentContainer());
+                root,
+                context,
+                current.get(),
+                source.backupFiles(),
+                sha(source),
+                RescueService.bridge().attachmentContainer());
         if (prepared.isEmpty()) {
             return false;
         }
@@ -330,13 +335,5 @@ public final class RestoreService {
 
     private static Set<UUID> waiting(Object server, Path world) throws IOException {
         return WAITING.of(server, () -> WorldFolder.store(world).root());
-    }
-
-    private static String attachmentContainer() {
-        return switch (RescueService.bridge().loaderName()) {
-            case "neoforge" -> "neoforge:attachments";
-            case "fabric" -> "fabric:attachments";
-            default -> "ForgeCaps";
-        };
     }
 }

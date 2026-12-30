@@ -19,6 +19,11 @@ final class ForgeBridge implements LoaderBridge, ModResolver {
     }
 
     @Override
+    public String attachmentContainer() {
+        return "ForgeCaps";
+    }
+
+    @Override
     public String loaderVersion() {
         return version("forge");
     }

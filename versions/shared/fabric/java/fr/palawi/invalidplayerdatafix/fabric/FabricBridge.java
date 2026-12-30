@@ -17,6 +17,11 @@ final class FabricBridge implements LoaderBridge, ModResolver {
     }
 
     @Override
+    public String attachmentContainer() {
+        return "fabric:attachments";
+    }
+
+    @Override
     public String loaderVersion() {
         return version("fabricloader");
     }
