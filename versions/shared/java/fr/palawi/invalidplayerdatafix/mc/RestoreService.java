@@ -82,10 +82,10 @@ public final class RestoreService {
             DataSource data = join.source();
             RestoreJoin.recover(root, id, sha(data));
             DataSource written = null;
-            if (Files.isRegularFile(RestoreQueue.file(root, id))) {
+            if (AtomicFiles.exists(RestoreQueue.file(root, id))) {
                 written = apply(join, data) ? data : null;
             }
-            if (Files.isRegularFile(RestorePending.file(root, id))) {
+            if (AtomicFiles.exists(RestorePending.file(root, id))) {
                 ACTIVE.put(id, new Active(written));
             }
             forgetIfDone(join);
@@ -313,7 +313,7 @@ public final class RestoreService {
     private static void forgetIfDone(GameJoin join) throws IOException {
         Path root = root(join);
         UUID id = join.id();
-        if (!Files.isRegularFile(RestoreQueue.file(root, id)) && !Files.isRegularFile(RestorePending.file(root, id))) {
+        if (!WaitingPlayers.isWaiting(root, id)) {
             waiting(join.server(), join.worldDirectory()).remove(id);
         }
     }

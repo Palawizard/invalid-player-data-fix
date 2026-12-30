@@ -14,6 +14,10 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -104,6 +108,32 @@ class WorldFoldersTest {
 
         assertEquals(root, folders.root(world.resolve("region/..")));
         assertEquals(1, choices.size());
+    }
+
+    @Test
+    void threadsThatAskTogetherGetTheSameFolder() throws Exception {
+        int threads = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int i = 0; i < 100; i++) {
+                Path one = world.resolve("world" + i);
+                write(one.resolve("playerdatarescue"));
+                CyclicBarrier together = new CyclicBarrier(threads);
+                List<Future<Path>> roots = new ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    roots.add(pool.submit(() -> {
+                        together.await();
+                        return folders.root(one);
+                    }));
+                }
+                for (Future<Path> root : roots) {
+                    assertEquals(one.resolve("invalidplayerdatafix"), root.get());
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(100, choices.size());
     }
 
     private static void write(Path folder) throws IOException {

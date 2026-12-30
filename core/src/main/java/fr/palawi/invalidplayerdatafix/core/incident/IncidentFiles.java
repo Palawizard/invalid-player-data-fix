@@ -61,7 +61,7 @@ public final class IncidentFiles {
 
     /** The players with at least one incident, by UUID. */
     public static List<UUID> players(Path root) throws IOException {
-        if (!Files.isDirectory(root)) {
+        if (!AtomicFiles.exists(root)) {
             return List.of();
         }
         List<UUID> players = new ArrayList<>();

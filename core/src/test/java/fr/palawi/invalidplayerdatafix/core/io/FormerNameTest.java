@@ -118,7 +118,7 @@ class FormerNameTest {
         FormerName.Choice choice = FormerName.takeOver(unreadable, former);
 
         assertEquals(unreadable, choice.path());
-        assertTrue(choice.problem().isPresent());
+        assertTrue(choice.problem().orElseThrow().contains("is not read"));
         assertArrayEquals(SAVED, Files.readAllBytes(former.resolve("report.json")));
     }
 

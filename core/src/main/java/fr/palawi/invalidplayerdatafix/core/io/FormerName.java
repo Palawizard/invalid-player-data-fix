@@ -2,10 +2,7 @@ package fr.palawi.invalidplayerdatafix.core.io;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Optional;
 
 /**
@@ -33,9 +30,9 @@ public final class FormerName {
     public static Choice takeOver(Path current, Path former) {
         boolean currentAbsent = false;
         try {
-            boolean currentExists = exists(current);
+            boolean currentExists = AtomicFiles.exists(current);
             currentAbsent = !currentExists;
-            if (!exists(former)) {
+            if (!AtomicFiles.exists(former)) {
                 return new Choice(current, Optional.empty(), Optional.empty());
             }
             if (currentExists) {
@@ -51,25 +48,18 @@ public final class FormerName {
                     Optional.of("moved " + former + " to " + current.getFileName() + ", the new name of the mod"),
                     Optional.empty());
         } catch (IOException | SecurityException e) {
-            Path used = currentAbsent ? former : current;
+            if (!currentAbsent) {
+                return new Choice(
+                        current,
+                        Optional.empty(),
+                        Optional.of("could not check " + current + " and " + former + " (" + e + "); " + current
+                                + " is used, and what " + former + " holds, if anything, is not read"));
+            }
             return new Choice(
-                    used,
+                    former,
                     Optional.empty(),
-                    Optional.of("could not move " + former + " to " + current + " (" + e + "); " + used
+                    Optional.of("could not move " + former + " to " + current + " (" + e + "); " + former
                             + " is used until the next start"));
-        }
-    }
-
-    /**
-     * A link counts as the path itself, also when its target is missing. {@code Files.exists} would
-     * also say no when the disk fails to answer, and what is there would then be left behind.
-     */
-    public static boolean exists(Path path) throws IOException {
-        try {
-            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return true;
-        } catch (NoSuchFileException e) {
-            return false;
         }
     }
 }

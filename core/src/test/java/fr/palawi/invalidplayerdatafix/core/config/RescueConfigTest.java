@@ -99,6 +99,19 @@ class RescueConfigTest {
     }
 
     @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aDiskErrorIsNotTakenForAMissingFile() throws Exception {
+        // Looking below a regular file is an error on Linux and macOS, and "no such file" on Windows.
+        Files.writeString(dir.resolve("file"), "", StandardCharsets.UTF_8);
+
+        RescueConfig.Loaded loaded = RescueConfig.load(dir.resolve("file/invalidplayerdatafix.json"));
+
+        assertEquals(RescueConfig.DEFAULTS, loaded.config());
+        assertEquals(1, loaded.warnings().size());
+        assertTrue(loaded.warnings().get(0).startsWith("cannot read"));
+    }
+
+    @Test
     void theFileOf010IsTakenOverWithItsValues() throws Exception {
         Path former = dir.resolve("playerdatarescue.json");
         Files.writeString(former, "{\"enabled\": false, \"maxIncidentsPerPlayer\": 7}", StandardCharsets.UTF_8);

@@ -62,7 +62,7 @@ public record RescueConfig(
         JsonObject json = new JsonObject();
         boolean exists;
         try {
-            exists = FormerName.exists(file);
+            exists = AtomicFiles.exists(file);
             if (exists) {
                 JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
                 if (!parsed.isJsonObject()) {

@@ -1,8 +1,8 @@
 package fr.palawi.invalidplayerdatafix.core.restore;
 
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
@@ -25,13 +25,18 @@ public final class WaitingPlayers {
             players = new HashSet<>();
             Path folder = root.get();
             for (UUID player : IncidentFiles.players(folder)) {
-                if (Files.isRegularFile(RestoreQueue.file(folder, player))
-                        || Files.isRegularFile(RestorePending.file(folder, player))) {
+                if (isWaiting(folder, player)) {
                     players.add(player);
                 }
             }
             servers.put(server, players);
         }
         return players;
+    }
+
+    /** A disk error is thrown, so that nobody is forgotten because of it. */
+    public static boolean isWaiting(Path root, UUID player) throws IOException {
+        return AtomicFiles.exists(RestoreQueue.file(root, player))
+                || AtomicFiles.exists(RestorePending.file(root, player));
     }
 }

@@ -1,5 +1,6 @@
 package fr.palawi.invalidplayerdatafix.core.incident;
 
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import fr.palawi.invalidplayerdatafix.core.io.FormerName;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -40,7 +41,7 @@ public final class WorldFolders {
      */
     private static boolean replaceable(Path root) {
         try {
-            return root.endsWith(IncidentStore.FOLDER) && !FormerName.exists(root);
+            return root.endsWith(IncidentStore.FOLDER) && !AtomicFiles.exists(root);
         } catch (IOException | SecurityException e) {
             return false;
         }
