@@ -33,13 +33,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * {@code /pdrescue} (SPEC.md section 7). The incident files are the only state: every command
+ * {@code /playerdatafix} (SPEC.md section 7). The incident files are the only state: every command
  * reads them again, so a command sees what the rescue and earlier commands wrote. Player
  * arguments take an online player's name, or the name or UUID of a player with incidents.
  */
 public final class RescueCommands {
     private static final Logger LOGGER = LoggerFactory.getLogger(ModInfo.MOD_ID);
-    private static final String ROOT = "pdrescue";
+    private static final String ROOT = "playerdatafix";
 
     private RescueCommands() {}
 

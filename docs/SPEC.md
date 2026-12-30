@@ -64,7 +64,7 @@ When T1, T2 or T3 occurs for player P (T4 is described after the steps):
 4. Place. Place P in the world with the salvaged data. If placement fails, retry once with the minimal profile. If that fails too, the failure is not data-related (§2). A retry after a failed placement runs on the same connection: the client only gets the packets of the placement that worked, and stays connected (ADR-PDR-012).
 5. Persist. Save P's new state through the normal save path straight away, so the broken data is not read again on the next join. The original file is already in the incident folder.
 6. Report. Write `report.txt` and `report.json` (§6), and log a one-line summary with the incident path.
-7. Notify, if enabled (§8). P sees "Some of your saved data could not be loaded and was set aside. An admin can restore it." Online operators see the player, the number of quarantined parts, the suspects and a clickable `/pdrescue show` command.
+7. Notify, if enabled (§8). P sees "Some of your saved data could not be loaded and was set aside. An admin can restore it." Online operators see the player, the number of quarantined parts, the suspects and a clickable `/playerdatafix show` command.
 
 A player is rescued at most once per join attempt.
 
@@ -117,8 +117,8 @@ A mod that saves data it cannot read back breaks every login, and each join then
 - A recurring issue has one record under `<world>/invalidplayerdatafix/recurring/`, holding the key, the suspected mod, the players concerned (every player with a streak on the key when it is made, and those who fail on it later), the first and last occurrence, a counter (the failed joins of every streak on that key when the record is made, then one per join), and the first and the latest payload, as SNBT in the record and as binary NBT next to it. File names are the key with unsafe characters replaced and a hash of the exact key, so two keys never share a file.
 - Later failures of that key are counted in the record; each of them still has its incident.
 - Operators are told once per server start: "Mod X saves player data it cannot load back. That data is set aside at every login until X is fixed. Report it to X with the file below." When no mod stands out, the message asks them to report it to the mod that owns the data. The usual incident message of §7 is sent at every join as well.
-- The record is closed by `/pdrescue dismiss recurring <key>`, or automatically when the key loads successfully again: a player of the record joins without a failure and their saved data holds the key. A closed record moves to `recurring/closed/` with its payloads; nothing is deleted. After a dismiss, or once a record closes on its own, a new record of the same key tells operators again.
-- A record file that cannot be read is left as it is: it is not counted, closed or replaced, and `/pdrescue list` names it, as does the server log at the first join after a start that reads the records. A `streaks.json` that cannot be read counts as no streak and is replaced at the next failure.
+- The record is closed by `/playerdatafix dismiss recurring <key>`, or automatically when the key loads successfully again: a player of the record joins without a failure and their saved data holds the key. A closed record moves to `recurring/closed/` with its payloads; nothing is deleted. After a dismiss, or once a record closes on its own, a new record of the same key tells operators again.
+- A record file that cannot be read is left as it is: it is not counted, closed or replaced, and `/playerdatafix list` names it, as does the server log at the first join after a start that reads the records. A `streaks.json` that cannot be read counts as no streak and is replaced at the next failure.
 
 ## 5. Suspected mod attribution
 
@@ -142,7 +142,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
       quarantine/<entry-id>.nbt binary payload of each entry
       report.txt
       report.json
-    restore-queue.json          entries queued by /pdrescue restore (§7.1)
+    restore-queue.json          entries queued by /playerdatafix restore (§7.1)
     restore-pending.dat         entries on their way into the data at a join (§7.1)
     streaks.json                consecutive failures of each mod data key (§4.4)
   recurring/
@@ -153,7 +153,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 ```
 
 - The folder lives inside the world, so world backups include it.
-- `report.txt` starts with one sentence saying what happened. It then gives the player name and UUID, the date, the Minecraft, loader and mod versions, and the trigger. Next comes the list of kept and set-aside parts in plain words (for example "Slot 17: 12 brass ingots (create)"), followed by the suspects and the next step (for example "reinstall create, then run `/pdrescue restore <player> <incident>`"). The raw errors are in an appendix.
+- `report.txt` starts with one sentence saying what happened. It then gives the player name and UUID, the date, the Minecraft, loader and mod versions, and the trigger. Next comes the list of kept and set-aside parts in plain words (for example "Slot 17: 12 brass ingots (create)"), followed by the suspects and the next step (for example "reinstall create, then run `/playerdatafix restore <player> <incident>`"). The raw errors are in an appendix.
 - A *diagnosis report* (not data-related failures, §2) has the same layout, but says that the saved data is not the cause and that nothing was changed.
 - `report.json` holds the same content with a schema version.
 - Retention keeps the latest `maxIncidentsPerPlayer` incidents (default 20). Incidents that still have an entry that can be restored (`quarantined` or `restore_failed`) are never pruned automatically.
@@ -161,16 +161,16 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 
 ## 7. Commands
 
-The root command is `/pdrescue`. The permission level is configurable (default 3). The console can run every command.
+The root command is `/playerdatafix`. The permission level is configurable (default 3). The console can run every command.
 
 | Command | Effect |
 |---|---|
-| `/pdrescue list [player]` | List incidents and recurring issues, with counts and status. |
-| `/pdrescue show <player> <incident>` | Print the summary and the entries, each with a clickable restore action. |
-| `/pdrescue restore <player> <incident> [entry\|all]` | Re-apply entries (§7.1). |
-| `/pdrescue dismiss <player> <incident> [entry\|all]` | Mark entries as dismissed. The data stays on disk. |
-| `/pdrescue dismiss recurring <key>` | Close a recurring issue. For a player named `recurring`, `dismiss` takes their UUID. |
-| `/pdrescue export <player> <incident>` | Print the incident folder path for bug reports. |
+| `/playerdatafix list [player]` | List incidents and recurring issues, with counts and status. |
+| `/playerdatafix show <player> <incident>` | Print the summary and the entries, each with a clickable restore action. |
+| `/playerdatafix restore <player> <incident> [entry\|all]` | Re-apply entries (§7.1). |
+| `/playerdatafix dismiss <player> <incident> [entry\|all]` | Mark entries as dismissed. The data stays on disk. |
+| `/playerdatafix dismiss recurring <key>` | Close a recurring issue. For a player named `recurring`, `dismiss` takes their UUID. |
+| `/playerdatafix export <player> <incident>` | Print the incident folder path for bug reports. |
 
 Player arguments accept an online player's name, and the name or UUID of a player who has incidents, online or not. `restore all` and `dismiss all` leave dismissed entries alone; a dismissed entry can still be restored by its id. Clickable actions use the player's UUID.
 
@@ -204,7 +204,7 @@ Decided on 2026-11-24 (ADR-PDR-013): a restore always goes through the game's ow
 | `enabled` | `true` | Master switch. |
 | `notifyPlayer` | `true` | Message to the rescued player. |
 | `notifyOperators` | `true` | Summary to online operators. |
-| `commandPermissionLevel` | `3` | Permission level for `/pdrescue`. |
+| `commandPermissionLevel` | `3` | Permission level for `/playerdatafix`. |
 | `maxIncidentsPerPlayer` | `20` | Retention for fully handled incidents. |
 | `useDatOldFallback` | `true` | Try the `_old` file when the main file cannot be parsed. On 1.21.1 and 26.3 the game itself reads `.dat_old` whatever this setting says (checked in their sources), and the report says so; on 1.20.1 the mod does it. |
 | `rescuePlacementFailures` | `true` | Handle T3. When `false`, the player is still disconnected as without the mod, but a half-placed player is removed without being saved, so the data on disk stays the original. |

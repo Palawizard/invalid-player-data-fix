@@ -66,7 +66,8 @@ class ReportsTest {
         assertTrue(text.contains("- Mod data under the key pdrtest:broken (pdrtest)"), text);
         assertTrue(text.contains("Most likely:\n- pdrtest: the mod's data failed to load (high confidence)"), text);
         assertTrue(
-                text.contains("Next step: update or report pdrtest, then run /pdrescue restore S2Bot 20261116-140509."),
+                text.contains(
+                        "Next step: update or report pdrtest, then run /playerdatafix restore S2Bot 20261116-140509."),
                 text);
         assertTrue(text.contains("Appendix: errors"), text);
     }
@@ -117,7 +118,7 @@ class ReportsTest {
                 text);
         assertTrue(
                 text.contains(
-                        "Next step: reinstall pdrtest_removed, then run /pdrescue restore S2Bot 20261116-140509."),
+                        "Next step: reinstall pdrtest_removed, then run /playerdatafix restore S2Bot 20261116-140509."),
                 text);
     }
 
@@ -132,9 +133,9 @@ class ReportsTest {
 
         assertTrue(alone.onlyVehicle());
         assertTrue(Reports.text(alone).contains("Next step: vehicles cannot be restored"), Reports.text(alone));
-        assertFalse(Reports.text(alone).contains("/pdrescue restore"), Reports.text(alone));
+        assertFalse(Reports.text(alone).contains("/playerdatafix restore"), Reports.text(alone));
         assertFalse(both.onlyVehicle());
-        assertTrue(Reports.text(both).contains("/pdrescue restore"), Reports.text(both));
+        assertTrue(Reports.text(both).contains("/playerdatafix restore"), Reports.text(both));
         assertFalse(incident(Outcome.NOT_DATA_RELATED, List.of(), List.of()).onlyVehicle());
     }
 }

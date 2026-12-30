@@ -66,7 +66,7 @@ function Invoke-AttachmentRestoreCheck {
     foreach ($step in @{ Modes = 'attachment-throws'; Status = 'set_aside_again' }, @{ Modes = ''; Status = 'restored' }) {
         $incident = @(Get-PlayerIncidents -Player $player | Where-Object { @((Get-IncidentReport -Incident $_).entries | Where-Object { $_.id -eq $entry -and $_.status -eq 'quarantined' }).Count -gt 0 -and (Get-IncidentReport -Incident $_).trigger -ne 'RESTORE' }) | Select-Object -Last 1
         if (-not $incident) { throw "restore of ${entry}: no incident of $player holds it." }
-        $answer = Invoke-RconCommand -Command "pdrescue restore $player $($incident.Name) $entry"
+        $answer = Invoke-RconCommand -Command "playerdatafix restore $player $($incident.Name) $entry"
         if ($answer -notmatch 'will be restored at their next join') { throw "restore of ${entry}: answered $answer" }
         $join = Invoke-RestoreJoin -ScenarioId "restore of $entry" -Player $player -Modes $step.Modes
         $status = Get-EntryStatus -Incident $incident -Entry $entry
@@ -133,7 +133,7 @@ function Invoke-DropAtFeetCheck {
     $before = Invoke-FullInventoryJoin -Fill $true
     if (($before.Slot -match 'shulker_box') -eq $boxAside) { throw "S17: slot 17 holds the wrong thing after the join: $($before.Slot)" }
     foreach ($entry in $entries) {
-        $answer = Invoke-RconCommand -Command "pdrescue restore $player $($incident.Name) $entry"
+        $answer = Invoke-RconCommand -Command "playerdatafix restore $player $($incident.Name) $entry"
         if ($answer -notmatch 'will be restored at their next join') { throw "S17: the restore of $entry answered: $answer" }
     }
     $after = Invoke-FullInventoryJoin -Fill $false

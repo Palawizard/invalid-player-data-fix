@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Registers {@code /pdrescue} wherever the game builds its command tree, on every loader: Fabric
+ * Registers {@code /playerdatafix} wherever the game builds its command tree, on every loader: Fabric
  * has no command event without Fabric API, and Forge and NeoForge fire theirs from the same
  * constructor (ADR-PDR-013).
  */

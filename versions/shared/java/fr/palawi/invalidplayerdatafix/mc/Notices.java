@@ -50,7 +50,8 @@ public final class Notices {
                             folder)
                     .withStyle(ChatFormatting.GOLD)
                     .append(" ")
-                    .append(Texts.action("show", "/pdrescue show " + incident.playerId() + " " + incident.folder()));
+                    .append(Texts.action(
+                            "show", "/playerdatafix show " + incident.playerId() + " " + incident.folder()));
         }
         return Component.translatableWithFallback(
                         "invalidplayerdatafix.operator.rescued",
@@ -61,7 +62,7 @@ public final class Notices {
                         folder)
                 .withStyle(ChatFormatting.GOLD)
                 .append(" ")
-                .append(Texts.action("show", "/pdrescue show " + incident.playerId() + " " + incident.folder()));
+                .append(Texts.action("show", "/playerdatafix show " + incident.playerId() + " " + incident.folder()));
     }
 
     /** To operators, once per server start for each recurring issue (SPEC.md section 4.4). */
@@ -85,7 +86,7 @@ public final class Notices {
                         file));
         return text.withStyle(ChatFormatting.GOLD)
                 .append(" ")
-                .append(Texts.action("dismiss", "/pdrescue dismiss recurring " + issue.key()));
+                .append(Texts.action("dismiss", "/playerdatafix dismiss recurring " + issue.key()));
     }
 
     /** To a player whose set-aside data came back at this join. */

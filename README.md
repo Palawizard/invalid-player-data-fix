@@ -64,12 +64,12 @@ Rescues happen automatically. Each rescue writes a folder under `<world>/invalid
 
 | Command | Purpose |
 | --- | --- |
-| `/pdrescue list [player]` | List rescues and recurring issues |
-| `/pdrescue show <player> <incident>` | Show what was set aside and why |
-| `/pdrescue restore <player> <incident> [entry\|all]` | Put set-aside parts back at the player's next join |
-| `/pdrescue dismiss <player> <incident> [entry\|all]` | Mark parts as handled |
-| `/pdrescue dismiss recurring <key>` | Close a recurring issue |
-| `/pdrescue export <player> <incident>` | Print the folder path for a bug report |
+| `/playerdatafix list [player]` | List rescues and recurring issues |
+| `/playerdatafix show <player> <incident>` | Show what was set aside and why |
+| `/playerdatafix restore <player> <incident> [entry\|all]` | Put set-aside parts back at the player's next join |
+| `/playerdatafix dismiss <player> <incident> [entry\|all]` | Mark parts as handled |
+| `/playerdatafix dismiss recurring <key>` | Close a recurring issue |
+| `/playerdatafix export <player> <incident>` | Print the folder path for a bug report |
 
 Commands require permission level 3 by default (`commandPermissionLevel` in the config). The exact behaviour is in [docs/SPEC.md](docs/SPEC.md).
 

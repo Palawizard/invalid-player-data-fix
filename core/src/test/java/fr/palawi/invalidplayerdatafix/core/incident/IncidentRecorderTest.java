@@ -112,8 +112,8 @@ class IncidentRecorderTest {
         assertFalse(incident.tooLarge(head));
         String report = Files.readString(folder.resolve("report.txt"));
         assertTrue(report.contains("the player may still have a part of it"), report);
-        assertTrue(report.contains("this is too large for /pdrescue restore"), report);
-        assertFalse(report.contains("then run /pdrescue restore"), report);
+        assertTrue(report.contains("this is too large for /playerdatafix restore"), report);
+        assertFalse(report.contains("then run /playerdatafix restore"), report);
     }
 
     private static NbtList padding() {

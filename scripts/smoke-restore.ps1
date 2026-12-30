@@ -54,7 +54,7 @@ function Assert-Restored {
     # The entry came back at the join after the restore, once: 12 bricks in slot 17, still 12
     # after a second restore, which has nothing left to do.
     param([string]$ScenarioId, [string]$Player, [string]$Modes, [System.IO.DirectoryInfo]$Incident, [string]$Entry, [string]$Target)
-    $restore = "pdrescue restore $Player $($Incident.Name) $Target"
+    $restore = "playerdatafix restore $Player $($Incident.Name) $Target"
     $first = Invoke-RconCommand -Command $restore
     if ($first -notmatch 'will be restored at their next join') { throw "${ScenarioId}: the restore answered: $first" }
     $afterFirst = Invoke-RestoreJoin -ScenarioId $ScenarioId -Player $Player -Modes $Modes
@@ -86,7 +86,7 @@ function Invoke-ReinstallCheck {
     $player = 'S1Bot'
     $first = @(Get-PlayerIncidents -Player $player)
     if ($first.Count -ne 1) { throw "S7: $($first.Count) incident(s) of $player before the restore, expected the one of S1." }
-    $answer = Invoke-RconCommand -Command "pdrescue restore $player $($first[0].Name) all"
+    $answer = Invoke-RconCommand -Command "playerdatafix restore $player $($first[0].Name) all"
     if ($answer -notmatch 'will be restored at their next join') { throw "S7: the restore before the reinstall answered: $answer" }
     $early = Invoke-RestoreJoin -ScenarioId 'S7' -Player $player -Modes 'reinstall-item'
     if ($early.Bricks -ne 0) { throw "S7: $($early.Bricks) brick(s) although the item was still missing at that join." }
@@ -114,10 +114,10 @@ function Invoke-RestoreCheck {
     $incidents = @(Get-PlayerIncidents -Player $player)
     if ($incidents.Count -ne 1) { throw "S16: $($incidents.Count) incident(s) after the rescue, expected 1." }
     $incident = $incidents[0].Name
-    $listed = Invoke-RconCommand -Command "pdrescue list $player"
-    if (-not $listed.Contains($incident)) { throw "S16: /pdrescue list does not show $incident`: $listed" }
-    $shown = Invoke-RconCommand -Command "pdrescue show $player $incident"
-    if (-not $shown.Contains('section.Inventory')) { throw "S16: /pdrescue show does not list section.Inventory: $shown" }
+    $listed = Invoke-RconCommand -Command "playerdatafix list $player"
+    if (-not $listed.Contains($incident)) { throw "S16: /playerdatafix list does not show $incident`: $listed" }
+    $shown = Invoke-RconCommand -Command "playerdatafix show $player $incident"
+    if (-not $shown.Contains('section.Inventory')) { throw "S16: /playerdatafix show does not list section.Inventory: $shown" }
 
     Assert-Restored -ScenarioId 'S16' -Player $player -Modes 'attach' -Incident $incidents[0] -Entry 'section.Inventory' -Target 'section.Inventory'
     Assert-IncidentTriggers -ScenarioId 'S16' -Player $player -Expected 'T3, RESTORE'

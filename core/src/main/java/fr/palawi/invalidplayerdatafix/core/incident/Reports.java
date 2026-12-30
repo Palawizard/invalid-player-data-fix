@@ -152,7 +152,7 @@ public final class Reports {
                 : incident.suspects().get(0).modId();
         boolean notInstalled = !incident.suspects().isEmpty()
                 && Suspect.NOT_INSTALLED.equals(incident.suspects().get(0).reason());
-        String restore = "/pdrescue restore " + incident.playerName() + " " + incident.folder();
+        String restore = "/playerdatafix restore " + incident.playerName() + " " + incident.folder();
         return switch (incident.outcome()) {
             case NOT_DATA_RELATED ->
                 mod == null
