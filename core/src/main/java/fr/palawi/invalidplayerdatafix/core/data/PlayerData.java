@@ -23,9 +23,13 @@ public final class PlayerData {
     private static final String EQUIPMENT = "equipment";
     private static final String ROOT_VEHICLE = "RootVehicle";
     private static final String RECIPE_BOOK = "recipeBook";
+    public static final String FORGE_ATTACHMENTS = "ForgeCaps";
+    public static final String NEOFORGE_ATTACHMENTS = "neoforge:attachments";
+    public static final String FABRIC_ATTACHMENTS = "fabric:attachments";
+
     /** The compounds that hold Forge capabilities, and NeoForge and Fabric API attachments, by key. */
     public static final List<String> ATTACHMENT_CONTAINERS =
-            List.of("ForgeCaps", "neoforge:attachments", "fabric:attachments");
+            List.of(FORGE_ATTACHMENTS, NEOFORGE_ATTACHMENTS, FABRIC_ATTACHMENTS);
 
     private final NbtCompound root;
     private final Map<Unit, Container> containers = new LinkedHashMap<>();
