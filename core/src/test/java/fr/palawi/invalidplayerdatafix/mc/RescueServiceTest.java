@@ -3,6 +3,7 @@ package fr.palawi.invalidplayerdatafix.mc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import fr.palawi.invalidplayerdatafix.core.Fixtures;
 import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
@@ -95,8 +96,7 @@ class RescueServiceTest {
         assertTrue(join.fail());
         assertFalse(NbtIo.read(join.file).contains("pdrtest:broken"));
         Path root = root();
-        String incident =
-                IncidentFiles.incidents(root, player).get(0).getFileName().toString();
+        String incident = onlyFolder().getFileName().toString();
         Restorer.queue(root, player, incident, "all");
         Path broken = root.resolve(UUID.randomUUID().toString());
         Files.createSymbolicLink(broken, broken);
@@ -117,9 +117,13 @@ class RescueServiceTest {
     }
 
     private IncidentFiles.Summary onlyIncident() throws IOException {
-        List<Path> incidents = IncidentFiles.incidents(root(), player);
+        return IncidentFiles.read(onlyFolder());
+    }
+
+    private Path onlyFolder() throws IOException {
+        List<Path> incidents = IncidentFiles.incidents(root(), player, (folder, failure) -> fail(failure));
         assertEquals(1, incidents.size());
-        return IncidentFiles.read(incidents.get(0));
+        return incidents.get(0);
     }
 
     private Path root() {

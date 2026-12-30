@@ -1,5 +1,7 @@
 package fr.palawi.invalidplayerdatafix.core.restore;
 
+import static org.junit.jupiter.api.Assertions.fail;
+
 import fr.palawi.invalidplayerdatafix.core.Fixtures;
 import fr.palawi.invalidplayerdatafix.core.attribution.Confidence;
 import fr.palawi.invalidplayerdatafix.core.attribution.Suspect;
@@ -191,7 +193,8 @@ final class RestoreBench {
     }
 
     long incidents() throws IOException {
-        return IncidentFiles.incidents(root, PLAYER).size();
+        return IncidentFiles.incidents(root, PLAYER, (folder, failure) -> fail(failure))
+                .size();
     }
 
     /** A unit of the data the game loaded. */

@@ -11,6 +11,7 @@ import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -147,12 +148,29 @@ class RestorerTest {
 
     @Test
     @EnabledOnOs({OS.LINUX, OS.MAC})
-    void anIncidentTheDiskCannotReadIsNotTakenForAMissingOne() throws Exception {
-        Path folder = bench.root.resolve(PLAYER.toString()).resolve("20200101-000000");
+    void anIncidentTheDiskCannotReadIsNamedAndDoesNotHideTheOthers() throws Exception {
+        Path folder = bench.root.resolve(PLAYER.toString()).resolve("29990101-000000");
         Files.createSymbolicLink(folder, folder);
+        List<Path> unread = new ArrayList<>();
 
-        assertThrows(IOException.class, () -> IncidentFiles.incidents(bench.root, PLAYER));
-        assertThrows(IOException.class, () -> Restorer.incidentFolder(bench.root, PLAYER, "20200101-000000"));
+        assertEquals(
+                List.of(incident),
+                IncidentFiles.incidents(bench.root, PLAYER, (path, failure) -> unread.add(path)).stream()
+                        .map(path -> path.getFileName().toString())
+                        .toList());
+        assertEquals(List.of(folder), unread);
+        assertEquals(Optional.of(PLAYER), IncidentFiles.findPlayer(bench.root, "S1Bot"));
+        assertThrows(IOException.class, () -> Restorer.incidentFolder(bench.root, PLAYER, "29990101-000000"));
+    }
+
+    @Test
+    void aReportThatIsNotOneCountsAsUnreadable() throws Exception {
+        Path folder =
+                Files.createDirectory(bench.root.resolve(PLAYER.toString()).resolve("29990101-000000"));
+        Files.writeString(folder.resolve("report.json"), "{}");
+
+        assertThrows(IOException.class, () -> IncidentFiles.read(folder));
+        assertEquals(Optional.of(PLAYER), IncidentFiles.findPlayer(bench.root, "S1Bot"));
     }
 
     @Test

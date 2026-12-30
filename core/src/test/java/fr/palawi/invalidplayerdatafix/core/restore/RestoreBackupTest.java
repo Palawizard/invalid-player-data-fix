@@ -3,6 +3,7 @@ package fr.palawi.invalidplayerdatafix.core.restore;
 import static fr.palawi.invalidplayerdatafix.core.restore.RestoreBench.PLAYER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import fr.palawi.invalidplayerdatafix.core.incident.EntryStatus;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
@@ -36,7 +37,7 @@ class RestoreBackupTest {
     }
 
     private String backup() throws Exception {
-        List<Path> incidents = IncidentFiles.incidents(bench.root, PLAYER);
+        List<Path> incidents = IncidentFiles.incidents(bench.root, PLAYER, (folder, failure) -> fail(failure));
         for (Path folder : incidents) {
             if (IncidentFiles.read(folder).trigger().equalsIgnoreCase("restore")) {
                 return folder.getFileName().toString();
