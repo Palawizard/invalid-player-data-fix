@@ -1,0 +1,170 @@
+package fr.palawi.invalidplayerdatafix.mc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import fr.palawi.invalidplayerdatafix.core.Fixtures;
+import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
+import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
+import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
+import fr.palawi.invalidplayerdatafix.core.nbt.NbtIo;
+import fr.palawi.invalidplayerdatafix.core.restore.RestoreQueue;
+import fr.palawi.invalidplayerdatafix.core.restore.Restorer;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The rescue of a join, on real player files and a game that is a {@link FakeJoin}. */
+class RescueServiceTest {
+    private static final String BROKEN = "1.20.1-fabric/S2Bot.dat";
+
+    @TempDir
+    Path world;
+
+    @TempDir
+    Path config;
+
+    private final Object server = new Object();
+    /** Its own for each test: the service remembers players for as long as the process runs. */
+    private final UUID player = UUID.randomUUID();
+
+    @BeforeEach
+    void start() {
+        RescueService.init(new Loader(config), "test");
+    }
+
+    @Test
+    void aMessageThatCannotBeSentKeepsTheRescuedPlayer() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        join.messagesFail = true;
+
+        assertTrue(join.fail());
+
+        assertEquals(List.of("save", "player", "operators"), join.events);
+        assertEquals("rescued", onlyIncident().outcome());
+    }
+
+    @Test
+    void aFailureThatIsNotInTheDataStopsTheRescuesOfThatServerOnly() throws IOException {
+        FakeJoin first = new FakeJoin(server, world, player, BROKEN);
+        first.placementFails = true;
+        assertFalse(first.fail());
+        assertEquals("not_data_related", onlyIncident().outcome());
+
+        assertFalse(new FakeJoin(server, world, player, BROKEN).fail());
+        assertTrue(new FakeJoin(new Object(), world, player, BROKEN).fail());
+    }
+
+    @Test
+    void aPreviousSaveTheGameCannotLoadIsReportedAsLost() throws IOException {
+        FakeJoin join = unreadable();
+
+        assertTrue(RescueService.previousSave(player).isPresent());
+        RescueService.previousSaveFailed(player, join.name(), new IOException("cannot load"));
+        assertEquals(Optional.empty(), RescueService.previousSave(player));
+        RescueService.onLoginFinished(join);
+
+        assertEquals("unreadable_file", onlyIncident().outcome());
+    }
+
+    @Test
+    void anUnreadableFileIsReportedEvenWhenTheSaveFails() throws IOException {
+        FakeJoin join = unreadable();
+        join.saveFails = true;
+
+        RescueService.onLoginFinished(join);
+
+        assertEquals("previous_save", onlyIncident().outcome());
+        assertEquals(List.of("save", "player", "operators"), join.events);
+    }
+
+    /** A link to itself is a folder the disk cannot answer for. */
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void theUnreadableFolderOfAnotherPlayerDoesNotStopARestore() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        assertTrue(join.fail());
+        assertFalse(NbtIo.read(join.file).contains("pdrtest:broken"));
+        Path root = root();
+        String incident =
+                IncidentFiles.incidents(root, player).get(0).getFileName().toString();
+        Restorer.queue(root, player, incident, "all");
+        Path broken = root.resolve(UUID.randomUUID().toString());
+        Files.createSymbolicLink(broken, broken);
+
+        RestoreService.beforeRead(new FakeJoin(new Object(), world, player, BROKEN));
+
+        assertTrue(NbtIo.read(join.file).contains("pdrtest:broken"));
+        assertFalse(Files.exists(RestoreQueue.file(root, player)));
+    }
+
+    /** A join on 1.20.1 whose {@code .dat} is cut in half, with a readable {@code .dat_old}. */
+    private FakeJoin unreadable() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, "1.20.1-fabric/S5Bot.dat");
+        Files.copy(Fixtures.path("1.20.1-fabric/S5Bot.dat_old"), join.file.resolveSibling(player + ".dat_old"));
+        RescueService.onUnreadableFile(player, join.name(), join.file.getParent(), world, false);
+        join.placed = true;
+        return join;
+    }
+
+    private IncidentFiles.Summary onlyIncident() throws IOException {
+        List<Path> incidents = IncidentFiles.incidents(root(), player);
+        assertEquals(1, incidents.size());
+        return IncidentFiles.read(incidents.get(0));
+    }
+
+    private Path root() {
+        return world.resolve(IncidentStore.FOLDER);
+    }
+
+    private record Loader(Path configDirectory) implements LoaderBridge {
+        @Override
+        public String loaderName() {
+            return "fabric";
+        }
+
+        @Override
+        public String attachmentContainer() {
+            return "fabric:attachments";
+        }
+
+        @Override
+        public String loaderVersion() {
+            return "0.20.1";
+        }
+
+        @Override
+        public String modVersion() {
+            return "test";
+        }
+
+        @Override
+        public ModResolver mods() {
+            return new ModResolver() {
+                @Override
+                public Optional<String> modOfClass(String className) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public Optional<String> mixinOwner(StackTraceElement frame) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public boolean isInstalled(String modId) {
+                    return "pdrtest".equals(modId);
+                }
+            };
+        }
+    }
+}
