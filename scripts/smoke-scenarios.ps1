@@ -37,10 +37,10 @@ function Get-RconAnswer {
     return $rconAnswers[$Kind] -f [regex]::Escape($Player)
 }
 
-# A shulker box with 12 bricks and 3 diamonds. 1.20.1 writes the content of an item as NBT, later
-# versions as a component, so Get-SetupCommand picks the one of the band.
+# A shulker box with 12 bricks and 3 diamonds, its content as a component and as raw NBT:
+# Get-SetupCommand picks the one of the band.
 $shulkerBox = 'minecraft:shulker_box[minecraft:container=[{slot:0,item:{id:"minecraft:brick",count:12}},{slot:1,item:{id:"minecraft:diamond",count:3}}]]'
-$shulkerBox1201 = 'minecraft:shulker_box{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:brick",Count:12b},{Slot:1b,id:"minecraft:diamond",Count:3b}]}}'
+$shulkerBoxNbt = 'minecraft:shulker_box{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:brick",Count:12b},{Slot:1b,id:"minecraft:diamond",Count:3b}]}}'
 
 $scenarioDefinitions = @(
     @{ Id = 'S1'; Player = 'S1Bot'; Prepare = @('rename-item'); Join = @('');
@@ -68,7 +68,7 @@ $scenarioDefinitions = @(
             @{ Command = 'item replace entity S12Bot armor.chest with minecraft:diamond_chestplate'; Answer = (Get-RconAnswer AnyItem S12Bot) },
             @{ Command = 'item replace entity S12Bot weapon.offhand with minecraft:shield'; Answer = (Get-RconAnswer AnyItem S12Bot) },
             @{ Command = 'item replace entity S12Bot enderchest.0 with minecraft:brick 4'; Answer = (Get-RconAnswer Item S12Bot) },
-            @{ Command = "item replace entity S12Bot container.17 with $shulkerBox"; Command1201 = "item replace entity S12Bot container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box S12Bot) },
+            @{ Command = "item replace entity S12Bot container.17 with $shulkerBox"; NbtCommand = "item replace entity S12Bot container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box S12Bot) },
             @{ Command = 'effect give S12Bot minecraft:speed 600'; Answer = (Get-RconAnswer Effect S12Bot) }) }
     @{ Id = 'S13'; Player = 'S13Bot'; Prepare = @('unreadable-attachment'); Setup = @(); Operator = $true;
         Join = @('unreadable-attachment', 'unreadable-attachment', 'unreadable-attachment', 'unreadable-attachment');
@@ -88,7 +88,7 @@ $scenarioDefinitions = @(
             @{ Command = 'effect give S17Bot minecraft:speed 600'; Answer = (Get-RconAnswer Effect S17Bot) },
             @{ Command = 'execute at S17Bot run summon minecraft:minecart ~ ~ ~'; Answer = (Get-RconAnswer Summon S17Bot) },
             @{ Command = 'execute at S17Bot run ride S17Bot mount @e[type=minecraft:minecart,sort=nearest,limit=1]'; Answer = (Get-RconAnswer Ride S17Bot) },
-            @{ Command = "item replace entity S17Bot container.17 with $shulkerBox"; Command1201 = "item replace entity S17Bot container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box S17Bot) });
+            @{ Command = "item replace entity S17Bot container.17 with $shulkerBox"; NbtCommand = "item replace entity S17Bot container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box S17Bot) });
         Proof = 'renamed the first item inside slot 17 of S17Bot from minecraft:brick[\s\S]*added pdrtest_removed:energy to the data of S17Bot' }
 )
 
@@ -149,15 +149,7 @@ $expectedIncidents = @{
         Report = 'could not join even with the broken parts set aside' }
     'S15/neoforge' = @{ Count = 1; Trigger = 'T3'; Outcome = 'minimal_profile'; Includes = 'section.neoforge:attachments'; Suspect = 'pdrtest'; Message = $playerMessage;
         Report = 'could not join even with the broken parts set aside' }
-    # 1.20.1 keeps the content of an item as it is, so the shulker box loses nothing there.
-    'S17/1.21-1.21.4/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.21-1.21.4/neoforge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.21-1.21.4/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'inv.103', 'inv.150', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/neoforge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/26.3/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.17', 'equip.head', 'equip.offhand', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.20-1.20.1/forge' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.103', 'inv.150', 'ender.0', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
-    'S17/1.20-1.20.1/fabric' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = @('inv.103', 'inv.150', 'ender.0', 'key.pdrtest_removed:energy', 'attachment.pdrtest_removed:energy'); Suspect = 'pdrtest_removed'; Message = $playerMessage }
+    'S17' = @{ Count = 1; Trigger = 'T4'; Outcome = 'rescued'; Entries = { Get-RemovedModEntries }; Suspect = 'pdrtest_removed'; Message = $playerMessage }
 }
 
 # SPEC.md scenario S12: the time this mod's hooks take on a normal join, logged when the server
@@ -170,6 +162,24 @@ $scenarioServer = $null
 $normalPathMicros = @()
 $incidentSnapshot = ''
 $scenarioDeadline = $null
+
+function Get-EquipmentEntry {
+    # The incident entry of an armor or offhand slot.
+    param([ValidateSet('head', 'offhand')][string]$Slot)
+    if ($band.saveFormat.equipment -eq 'names') { return "equip.$Slot" }
+    return @{ head = 'inv.103'; offhand = 'inv.150' }[$Slot]
+}
+
+function Get-RemovedModEntries {
+    # What S17 sets aside. Raw NBT keeps the content of an item as it is, so the shulker box in
+    # slot 17 loses nothing there.
+    if ($band.saveFormat.items -eq 'components') { 'inv.17' }
+    Get-EquipmentEntry head
+    Get-EquipmentEntry offhand
+    'ender.0'
+    if ($Loader -eq 'fabric') { 'key.pdrtest_removed:energy' }
+    'attachment.pdrtest_removed:energy'
+}
 
 function Set-PlayerModes {
     param([string]$Player, [string]$Modes)
@@ -337,9 +347,10 @@ function Test-ScenarioIncidents {
             $problems += "$id $($folder.Name): original/ holds $($originals.Count) file(s), expected $($expected.Originals)."
         }
         if ($expected.Entries) {
+            $expectedEntries = @(if ($expected.Entries -is [scriptblock]) { & $expected.Entries } else { $expected.Entries })
             $entries = @($report.entries | ForEach-Object { $_.id })
-            if ((@($entries | Sort-Object) -join ', ') -ne (@($expected.Entries | Sort-Object) -join ', ')) {
-                $problems += "$id $($folder.Name): set aside [$($entries -join ', ')], expected only [$($expected.Entries -join ', ')]."
+            if ((@($entries | Sort-Object) -join ', ') -ne (@($expectedEntries | Sort-Object) -join ', ')) {
+                $problems += "$id $($folder.Name): set aside [$($entries -join ', ')], expected only [$($expectedEntries -join ', ')]."
             }
             foreach ($entry in $report.entries) {
                 if (-not $entry.payload) { $problems += "$id $($folder.Name): $($entry.id) names no payload file."; continue }
@@ -388,7 +399,7 @@ function Wait-OperatorAfterFailure {
 
 function Get-SetupCommand {
     param([hashtable]$Step)
-    if ($Step.Command1201 -and $band.compileTarget -eq '1.20.1') { return $Step.Command1201 }
+    if ($Step.NbtCommand -and $band.saveFormat.items -eq 'nbt') { return $Step.NbtCommand }
     return $Step.Command
 }
 
@@ -504,7 +515,7 @@ function Save-HostDataFixture {
     # SPEC.md scenario S8 fixture: a level.dat whose Data.Player holds the test attachment, written
     # by the game's own save while the test mod's host-data mode makes S8Bot the host player
     # (Fabric 1.20.1 and 1.21.1 only; on 26.3 the host data is a player file).
-    if ($Loader -ne 'fabric' -or @('1.20.1', '1.21.1') -notcontains $band.compileTarget) { return 'S8 fixture: not on this band' }
+    if ($Loader -ne 'fabric' -or $band.saveFormat.host -ne 'level.dat') { return 'S8 fixture: not on this band' }
     Set-PlayerModes -Player 'S8Bot' -Modes 'host-data'
     $offset = Get-LatestLogLength
     $bot = Start-JoinBot -Player 'S8Bot' -StaySeconds 10

@@ -4,7 +4,7 @@
 # Uses from smoke-scenarios.ps1: Invoke-PrepareJoin, Invoke-RconCommand, Get-RconAnswer,
 # Set-PlayerModes, Start-JoinBot, Wait-JoinBot, Wait-JoinBotAfterFailure, Wait-ForLog,
 # Get-LatestLogLength, Get-LogSince, Get-PlayerIncidents, Get-PlayerDataFolder, Get-OfflineUuid,
-# Get-PlayerPosition, $shulkerBox, $shulkerBox1201; from smoke-restore.ps1: Invoke-RestoreJoin,
+# Get-PlayerPosition, $shulkerBox, $shulkerBoxNbt; from smoke-restore.ps1: Invoke-RestoreJoin,
 # Get-IncidentReport, Get-EntryStatus; from smoke-recurring.ps1: Get-RecurringKey.
 
 function Invoke-OlderDataCheck {
@@ -32,7 +32,7 @@ function Invoke-UnwritableIncidentCheck {
     $player = 'BlockedBot'
     $scenario = @{ Id = 'unwritable incident'; Player = $player; Setup = @(
             @{ Command = "item replace entity $player container.16 with minecraft:brick 12"; Answer = (Get-RconAnswer Item $player) },
-            @{ Command = "item replace entity $player container.17 with $shulkerBox"; Command1201 = "item replace entity $player container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box $player) }) }
+            @{ Command = "item replace entity $player container.17 with $shulkerBox"; NbtCommand = "item replace entity $player container.17 with $shulkerBoxNbt"; Answer = (Get-RconAnswer Box $player) }) }
     Invoke-PrepareJoin -Scenario $scenario -Modes 'rename-item,rename-nested-item' -RunSetup $true | Out-Null
     $blocker = Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $player)"
     [System.IO.File]::WriteAllText($blocker, 'not a folder')
@@ -44,7 +44,7 @@ function Invoke-UnwritableIncidentCheck {
     if ($join.Output.Contains('invalidplayerdatafix.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
     if ($join.Log -notmatch "could not set aside the data the game dropped while loading $player") { throw 'unwritable incident: the log does not say that nothing was set aside.' }
     $slots = @('inv.16')
-    if ($band.compileTarget -ne '1.20.1') { $slots += 'inv.17' }
+    if ($band.saveFormat.items -eq 'components') { $slots += 'inv.17' }
     foreach ($slot in $slots) {
         if ($join.Log -notmatch "lost $([regex]::Escape($slot)) of ${player}: .*pdrtest_removed:brass_ingot") { throw "unwritable incident: the log does not hold the data lost from $slot." }
     }
@@ -93,7 +93,7 @@ function Invoke-FullInventoryJoin {
         $x, $y, $z = $at.X, $at.Y, $at.Z | ForEach-Object { $_.ToString([Globalization.CultureInfo]::InvariantCulture) }
         $dropped = @{}
         $content = @{ 'minecraft:brick' = ''; 'minecraft:shulker_box' = '' }
-        if ($band.compileTarget -ne '1.20.1') {
+        if ($band.saveFormat.items -eq 'components') {
             $content['minecraft:shulker_box'] = ',components:{"minecraft:container":[{slot:0,item:{id:"minecraft:brick",count:12}},{slot:1,item:{id:"minecraft:diamond",count:3}}]}'
         }
         foreach ($item in 'minecraft:brick', 'minecraft:shulker_box') {
@@ -122,13 +122,13 @@ function Invoke-FullInventoryJoin {
 }
 
 function Invoke-DropAtFeetCheck {
-    # What S17 set aside, once the item exists again. The slot of the shulker box must be empty on
-    # 1.21.1 and 26.3, or the restore would make a second one; 1.20.1 lost nothing of it. Its
-    # content must come back whole.
+    # What S17 set aside, once the item exists again. Where items have components, the slot of the
+    # shulker box must be empty, or the restore would make a second one; raw NBT lost nothing of
+    # it. Its content must come back whole.
     $player = 'S17Bot'
     $incident = @(Get-PlayerIncidents -Player $player)[0]
-    $boxAside = $band.compileTarget -ne '1.20.1'
-    $entries = @($(if ($band.compileTarget -eq '26.3') { 'equip.offhand' } else { 'inv.150' }))
+    $boxAside = $band.saveFormat.items -eq 'components'
+    $entries = @(Get-EquipmentEntry offhand)
     if ($boxAside) { $entries += 'inv.17' }
     $before = Invoke-FullInventoryJoin -Fill $true
     if (($before.Slot -match 'shulker_box') -eq $boxAside) { throw "S17: slot 17 holds the wrong thing after the join: $($before.Slot)" }
