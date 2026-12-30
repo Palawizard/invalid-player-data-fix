@@ -70,7 +70,7 @@ function Invoke-BothVersionsCheck {
     Set-PlayerModes -Player $player -Modes 'attach'
     Invoke-FirstJoin -Id 'S20' -Player $player
     if (-not (Wait-ForLog -Offset 0 -Pattern "$player left the game")) { throw "S20: $player never left." }
-    if ((Get-LogSince -Offset 0) -notmatch "saved attachment pdrtest:broken of $player as int") { throw "S20: the attachment of $player was not saved." }
+    if (-not (Wait-ForLog -Offset 0 -Pattern "saved attachment pdrtest:broken of $player as int")) { throw "S20: the attachment of $player was not saved." }
     $offset = Get-LatestLogLength
     Set-PlayerModes -Player $player -Modes 'attach,placement-rejects-attachment'
     $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
