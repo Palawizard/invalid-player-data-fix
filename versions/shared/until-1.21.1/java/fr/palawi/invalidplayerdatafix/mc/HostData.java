@@ -15,7 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 
 /**
- * The singleplayer host on 1.21.1: {@code Data.Player} of {@code level.dat}, which the game keeps
+ * The singleplayer host up to 1.21.1: {@code Data.Player} of {@code level.dat}, which the game keeps
  * in memory after loading the world and reads from there at login ({@code PlayerList#load}). Each
  * attempt replaces the content of that in-memory tag; the next world save writes the result.
  */
