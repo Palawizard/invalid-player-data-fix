@@ -65,6 +65,17 @@ function Copy-SmokeJars {
     Set-Content -LiteralPath $HashFile -Value (Get-FilesHash $loaded) -Encoding ascii
 }
 
+function Get-FileSnapshot {
+    # Every file under a folder with its SHA-256, one per line.
+    param([string]$Root)
+    if (-not (Test-Path -LiteralPath $Root)) { return '' }
+    $full = (Get-Item -LiteralPath $Root).FullName
+    $lines = @(Get-ChildItem -LiteralPath $full -Recurse -File | Sort-Object FullName | ForEach-Object {
+            "$($_.FullName.Substring($full.Length)) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
+        })
+    return ($lines -join "`n")
+}
+
 function Get-ModWarnings {
     # Loader and Mixin warnings about the mod's resources anywhere in the log, and the mod's own
     # warnings and errors while the server boots (up to the "Done" line) or stops. In between,
@@ -89,7 +100,8 @@ function Get-ModWarnings {
 
 function Get-SmokeVerdict {
     # Decides one boot of the smoke server from its log and from what the run saw. Returns the
-    # problems found (none for a pass) and the mod's loaded line.
+    # problems found (none for a pass) and the mod's loaded line. -WithoutMod is a run where the
+    # mod must not be on: its JAR is removed (S10), or the one of 0.1.0 is there too (S20).
     param(
         [string]$Log,
         [string]$ModId,
@@ -114,7 +126,7 @@ function Get-SmokeVerdict {
     }
     if ($ScenarioError) { $problems.Add($ScenarioError) }
     if ($WithoutMod) {
-        if ($loadedLine) { $problems.Add('still loaded the mod after its JAR was removed.') }
+        if ($loadedLine) { $problems.Add('logged that the mod is on in a run where it must not be.') }
     } elseif (-not $loadedLine) {
         $problems.Add("started, but the log has no '$ExpectedLine' line.")
     }
@@ -129,8 +141,8 @@ function Get-SmokeVerdict {
     elseif ($Killed) { $problems.Add("did not exit on its own and was killed.$lost") }
     elseif ($null -eq $ExitCode) { $problems.Add('left no exit code.') }
     elseif ($ExitCode -ne 0) { $problems.Add("exited with code $ExitCode.$lost") }
-    # Without the JAR, Forge warns that the world's data pack of the removed mod is missing: the
-    # warnings only matter when the mod is loaded.
+    # Without the JAR, Forge warns that the world's data pack of the removed mod is missing, and
+    # next to 0.1.0 the mod logs an error on purpose: the warnings only matter when the mod is on.
     if (-not $WithoutMod) {
         foreach ($warning in @(Get-ModWarnings -Lines $lines -ModId $ModId)) {
             $problems.Add("logged a warning or an error about the mod: $warning")

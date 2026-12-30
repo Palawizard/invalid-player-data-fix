@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "notifyPlayer": true,
+  "notifyOperators": true,
+  "commandPermissionLevel": 3,
+  "maxIncidentsPerPlayer": 20,
+  "useDatOldFallback": true,
+  "rescuePlacementFailures": true,
+  "recurringThreshold": 3,
+  "logFullStackTraces": false
+}

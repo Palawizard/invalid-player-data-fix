@@ -17,7 +17,7 @@ dependencies {
 
 loom {
     mods {
-        playerdatarescue {
+        invalidplayerdatafix {
             sourceSet sourceSets.main
         }
     }

@@ -35,6 +35,7 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    inputs.dir('../scripts/fixtures/0.1.0')
 }
 
 spotless {

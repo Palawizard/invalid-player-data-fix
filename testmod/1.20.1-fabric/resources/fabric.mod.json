@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "id": "pdrtest",
   "version": "0.0.0",
-  "name": "Player Data Rescue test mod (dev only)",
-  "description": "Dev-only failures for the Player Data Rescue smoke tests. Never published.",
+  "name": "Invalid Player Data Fix test mod (dev only)",
+  "description": "Dev-only failures for the Invalid Player Data Fix smoke tests. Never published.",
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["fr.palawi.playerdatarescue.testmod.fabric.PdrTestFabric"]
+    "main": ["fr.palawi.invalidplayerdatafix.testmod.fabric.PdrTestFabric"]
   },
   "mixins": ["pdrtest.mixins.json"],
   "depends": {

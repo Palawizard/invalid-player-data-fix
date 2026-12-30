@@ -155,11 +155,12 @@ function Invoke-NativeCapture {
 
 function Get-SmokeInputFiles {
     # Every file besides the JARs that decides a smoke result: all the scripts (the smoke test
-    # dot-sources several of them), the join client, the band's gradle.properties (loader
-    # version), the root gradle.properties and the version matrix.
+    # dot-sources several of them), the files of 0.1.0 it starts from, the join client, the band's
+    # gradle.properties (loader version), the root gradle.properties and the version matrix.
     param([object]$LoaderConfig)
     $scripts = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'scripts') -Filter '*.ps1' -File | Sort-Object Name | ForEach-Object { $_.FullName })
-    return $scripts + @(
+    $former = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'scripts/fixtures/0.1.0') -Recurse -File | Sort-Object FullName | ForEach-Object { $_.FullName })
+    return $scripts + $former + @(
         (Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java')
         (Join-Path (Get-BandDirectory $LoaderConfig) 'gradle.properties')
         (Join-Path $ProjectRoot 'gradle.properties')

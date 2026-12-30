@@ -1,4 +1,4 @@
-# Player Data Rescue
+# Invalid Player Data Fix
 
 ### Gets players past "Invalid player data" without deleting their save
 
@@ -8,7 +8,7 @@
 
 ![Chat after a rescue: the player's saved data failed to load, one part was set aside with restore and dismiss buttons, and the next step names the mod to update](docs/assets/rescue-chat.png)
 
-Player Data Rescue is a server-side mod for Forge, NeoForge and Fabric. When a player's saved data no longer loads, it backs up their file, keeps everything that still loads, sets the broken parts aside and lets the player join. Status: beta, first release 0.1.0.
+Invalid Player Data Fix is a server-side mod for Forge, NeoForge and Fabric. When a player's saved data no longer loads, it backs up their file, keeps everything that still loads, sets the broken parts aside and lets the player join. Status: beta, first release 0.1.0.
 
 ## The problem
 
@@ -45,7 +45,7 @@ Server-side only: clients do not need it, and it also works in singleplayer. It 
 
 ## Installation
 
-1. Download the file for your Minecraft version and loader from the [releases page](https://github.com/Palawizard/player-data-rescue/releases):
+1. Download the file for your Minecraft version and loader from the [releases page](https://github.com/Palawizard/invalid-player-data-fix/releases):
 
    | Minecraft | Forge | Fabric | NeoForge |
    | --- | --- | --- | --- |
@@ -54,28 +54,30 @@ Server-side only: clients do not need it, and it also works in singleplayer. It 
    | 26.3 | yes | yes | yes |
 
 2. Put it in the server's `mods` folder (in singleplayer, the client's `mods` folder).
-3. Start the server once to create `config/playerdatarescue.json`.
+3. Start the server once to create `config/invalidplayerdatafix.json`.
+
+Coming from 0.1.0, when the mod was called Player Data Rescue: remove the `player-data-rescue` JAR, or this version stays off. Your config file and the rescues in your worlds move to the new name by themselves, and `/pdrescue` is now `/playerdatafix`.
 
 Java 17 for 1.20.1, 21 for 1.21.1 and 25 for 26.3, as Minecraft itself requires. Support for more Minecraft versions is planned in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Usage
 
-Rescues happen automatically. Each rescue writes a folder under `<world>/playerdatarescue/<player uuid>/` with the original files, the set-aside parts, `report.txt` and `report.json`.
+Rescues happen automatically. Each rescue writes a folder under `<world>/invalidplayerdatafix/<player uuid>/` with the original files, the set-aside parts, `report.txt` and `report.json`.
 
 | Command | Purpose |
 | --- | --- |
-| `/pdrescue list [player]` | List rescues and recurring issues |
-| `/pdrescue show <player> <incident>` | Show what was set aside and why |
-| `/pdrescue restore <player> <incident> [entry\|all]` | Put set-aside parts back at the player's next join |
-| `/pdrescue dismiss <player> <incident> [entry\|all]` | Mark parts as handled |
-| `/pdrescue dismiss recurring <key>` | Close a recurring issue |
-| `/pdrescue export <player> <incident>` | Print the folder path for a bug report |
+| `/playerdatafix list [player]` | List rescues and recurring issues |
+| `/playerdatafix show <player> <incident>` | Show what was set aside and why |
+| `/playerdatafix restore <player> <incident> [entry\|all]` | Put set-aside parts back at the player's next join |
+| `/playerdatafix dismiss <player> <incident> [entry\|all]` | Mark parts as handled |
+| `/playerdatafix dismiss recurring <key>` | Close a recurring issue |
+| `/playerdatafix export <player> <incident>` | Print the folder path for a bug report |
 
 Commands require permission level 3 by default (`commandPermissionLevel` in the config). The exact behaviour is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Status
 
-Beta. Every file is built and tested on its own, and CI runs each release JAR on a real dedicated server of its loader and Minecraft version before it ships ([docs/TESTING.md](docs/TESTING.md)). Please report a problem in the [issues](https://github.com/Palawizard/player-data-rescue/issues), with the `report.txt` of the rescue.
+Beta. Every file is built and tested on its own, and CI runs each release JAR on a real dedicated server of its loader and Minecraft version before it ships ([docs/TESTING.md](docs/TESTING.md)). Please report a problem in the [issues](https://github.com/Palawizard/invalid-player-data-fix/issues), with the `report.txt` of the rescue.
 
 ## Documentation
 

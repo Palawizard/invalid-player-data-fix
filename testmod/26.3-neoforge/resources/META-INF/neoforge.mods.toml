@@ -5,7 +5,7 @@ license = "MIT"
 [[mods]]
 modId = "pdrtest"
 version = "0.0.0"
-displayName = "Player Data Rescue test mod (dev only)"
+displayName = "Invalid Player Data Fix test mod (dev only)"
 description = '''
-Dev-only failures for the Player Data Rescue smoke tests. Never published.
+Dev-only failures for the Invalid Player Data Fix smoke tests. Never published.
 '''

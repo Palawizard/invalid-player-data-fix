@@ -3,12 +3,13 @@
 # first join the game saves real data for that player, given through RCON (an item, an effect,
 # a vehicle) and the dev-only test mod then renames ids, cuts the file or breaks an attachment,
 # as listed in docs/TESTING.md. Later joins record what happens with that data, and the files
-# the rescue wrote under <world>/playerdatarescue are checked against the SPEC scenarios.
+# the rescue wrote under <world>/invalidplayerdatafix are checked against the SPEC scenarios.
 # Works on Windows PowerShell 5.1 and on PowerShell 7.
 # Uses from prod-smoke.ps1: $band, $BandId, $Loader, $serverDir, $javaExe, $ServerPort,
 # $RconPort, $rconPassword, and Invoke-Rcon (smoke-helpers.ps1).
 # S13 and S14 also check the recurring record (smoke-recurring.ps1), S7 and S16 restore what was
-# set aside (smoke-restore.ps1), and smoke-drops.ps1 has more checks of the silent drops.
+# set aside (smoke-restore.ps1), smoke-drops.ps1 has more checks of the silent drops, and
+# smoke-takeover.ps1 checks the files of 0.1.0 (S19) and a server that still has its JAR (S20).
 # Proof is a test mod log line expected while preparing; JoinProof is expected at each
 # later join, so a scenario cannot pass without the failure it is meant to cause. After the
 # scenarios, Invoke-TeleportCheck checks that the join client keeps a teleported player loaded.
@@ -110,7 +111,7 @@ $expectedOutcomes = @{
     'S17' = 'joined'
 }
 
-# The incidents each scenario must leave in <world>/playerdatarescue/<uuid>/ (SPEC.md sections 3
+# The incidents each scenario must leave in <world>/invalidplayerdatafix/<uuid>/ (SPEC.md sections 3
 # and 6), or $null for none. S1, S3, S4 and S17, and S2 and S13 on NeoForge, are units the game
 # drops without failing the join (trigger T4).
 $playerMessage = 'Some of your saved data could not be loaded and was set aside. An admin can restore it.'
@@ -160,7 +161,7 @@ $expectedIncidents = @{
 }
 
 # SPEC.md scenario S12: the time this mod's hooks take on a normal join, logged when the server
-# runs with -Dplayerdatarescue.timing=true (prod-smoke.ps1 sets it), must stay under 1 ms.
+# runs with -Dinvalidplayerdatafix.timing=true (prod-smoke.ps1 sets it), must stay under 1 ms.
 # One join can take a few ms more when the machine is busy, so the median of the S12 joins counts.
 $normalPathBudgetMicros = 1000
 
@@ -290,7 +291,7 @@ function Get-OfflineUuid {
 
 function Get-PlayerIncidents {
     param([string]$Player)
-    $dir = Join-Path $serverDir "smokeworld/playerdatarescue/$(Get-OfflineUuid -Name $Player)"
+    $dir = Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $Player)"
     if (-not (Test-Path -LiteralPath $dir)) { return @() }
     return @(Get-ChildItem -LiteralPath $dir -Directory | Sort-Object Name)
 }
@@ -537,35 +538,63 @@ function Save-HostDataFixture {
 }
 
 function Get-IncidentSnapshot {
-    # Every file under <world>/playerdatarescue with its SHA-256, to prove S10 leaves it untouched.
-    $root = Join-Path $serverDir 'smokeworld/playerdatarescue'
-    if (-not (Test-Path -LiteralPath $root)) { return '' }
-    $lines = @(Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName | ForEach-Object {
-            "$($_.FullName.Substring($root.Length)) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
-        })
-    return ($lines -join "`n")
+    # Every file under <world>/invalidplayerdatafix with its SHA-256, to prove S10 leaves it untouched.
+    return Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/invalidplayerdatafix')
+}
+
+function Invoke-FirstJoin {
+    # A join right after the start. Forge refuses logins for a moment after the "Done" line
+    # ("Server is still starting! Please wait before reconnecting."), and nothing else runs before
+    # this join to hide that moment.
+    param([string]$Id, [string]$Player)
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        $offset = Get-LatestLogLength
+        $output = Wait-JoinBot -Bot (Start-JoinBot -Player $Player -StaySeconds 4)
+        if ($output -match 'left after staying' -or (Get-LogSince -Offset $offset) -notmatch 'Server is still starting') { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($output -notmatch 'left after staying') { throw "${Id}: $Player could not join after $attempt attempt(s): $output" }
 }
 
 function Invoke-RemovedModCheck {
     # SPEC.md scenario S10: the release JAR is gone, the world still loads, a player joins, and
-    # the playerdatarescue folder the scenarios wrote is left as it was.
+    # the invalidplayerdatafix folder the scenarios wrote is left as it was.
     param([System.Diagnostics.Process]$ServerProcess, [datetime]$Deadline)
     $script:scenarioServer = $ServerProcess
     $script:scenarioDeadline = $Deadline
-    if (-not $incidentSnapshot) { throw 'S10: the scenarios left no playerdatarescue folder to check.' }
+    if (-not $incidentSnapshot) { throw 'S10: the scenarios left no invalidplayerdatafix folder to check.' }
     $offset = Get-LatestLogLength
-    # Forge refuses logins for a moment after the "Done" line ("Server is still starting! Please
-    # wait before reconnecting."), and nothing else runs before this join to hide that moment.
-    for ($attempt = 1; $attempt -le 10; $attempt++) {
-        $attemptOffset = Get-LatestLogLength
-        $output = Wait-JoinBot -Bot (Start-JoinBot -Player 'S12Bot' -StaySeconds 4)
-        if ($output -match 'left after staying' -or (Get-LogSince -Offset $attemptOffset) -notmatch 'Server is still starting') { break }
-        Start-Sleep -Seconds 1
-    }
-    if ($output -notmatch 'left after staying') { throw "S10: S12Bot could not join without the mod after $attempt attempt(s): $output" }
-    if ((Get-LogSince -Offset $offset) -match '\[playerdatarescue\]') { throw 'S10: the mod logged a line although its JAR is removed.' }
-    if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S10: the playerdatarescue folder changed while the mod was removed.' }
+    Invoke-FirstJoin -Id 'S10' -Player 'S12Bot'
+    if ((Get-LogSince -Offset $offset) -match '\[invalidplayerdatafix\]') { throw 'S10: the mod logged a line although its JAR is removed.' }
+    if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S10: the invalidplayerdatafix folder changed while the mod was removed.' }
     Write-Host "  S10: the world loaded without the mod, S12Bot joined, and the $(@($incidentSnapshot -split "`n").Count) incident file(s) are unchanged"
+}
+
+function Invoke-DisabledCheck {
+    # SPEC.md scenario S21: with "enabled": false, the game handles a failed placement on its own.
+    param([System.Diagnostics.Process]$ServerProcess, [datetime]$Deadline)
+    $script:scenarioServer = $ServerProcess
+    $script:scenarioDeadline = $Deadline
+    $player = 'S21Bot'
+    Set-PlayerModes -Player $player -Modes 'attach'
+    Invoke-FirstJoin -Id 'S21' -Player $player
+    if (-not (Wait-ForLog -Offset 0 -Pattern "saved attachment pdrtest:broken of $player as int")) { throw "S21: the attachment of $player was not saved." }
+    $offset = Get-LatestLogLength
+    Set-PlayerModes -Player $player -Modes 'attach,placement-rejects-attachment'
+    $output = Wait-JoinBot -Bot (Start-JoinBot -Player $player -StaySeconds 4)
+    if (-not (Wait-ForLog -Offset $offset -Pattern "$player left the game")) { throw "S21: $player never left." }
+    $log = Get-LogSince -Offset $offset
+    if ($log -notmatch "pdrtest: deliberate failure: placement of $player") { throw "S21: the join of $player did not hit the test mod failure." }
+    # The game logs this line only where it disconnects with "Invalid player data". The reason itself
+    # is not always seen: Connection.disconnect closes the channel before it stores the reason, so the
+    # server can log "Disconnected", and the client is still writing when its socket closes.
+    if ($log -notmatch "Couldn't place player in world" -or $log -notmatch "$player lost connection: (Invalid player data|Disconnected)" -or
+        $output -match 'left after staying') { throw "S21: the game did not disconnect ${player}: $output" }
+    # The timing line comes from the option of this smoke test, not from a rescue.
+    $logged = @($log -split "`r?`n" | Where-Object { $_.Contains('[invalidplayerdatafix]') -and $_ -notmatch 'normal path for' })
+    if ($logged.Count -gt 0) { throw "S21: the mod is disabled and still logs: $($logged -join ' | ')" }
+    if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S21: the mod is disabled and still wrote to its folder.' }
+    Write-Host "  S21: with enabled set to false, $player got the game's own disconnect, and the mod logged and wrote nothing"
 }
 
 function Install-JoinBot {
@@ -584,10 +613,13 @@ function Invoke-SmokeScenarios {
     Install-JoinBot
     $failures = @()
     $summary = @()
-    try {
-        $summary += Save-HostDataFixture
-    } catch {
-        $failures += $_.Exception.Message
+    # The takeover check needs the world folder as 0.1.0 left it, so it runs before any join.
+    foreach ($check in 'Invoke-TakeoverCheck', 'Save-HostDataFixture') {
+        try {
+            $summary += & $check
+        } catch {
+            $failures += $_.Exception.Message
+        }
     }
     foreach ($scenario in $scenarioDefinitions) {
         $id = $scenario.Id
@@ -670,10 +702,14 @@ function Invoke-SmokeScenarios {
                 # The notice is a translatable component: its English fallback and its arguments
                 # arrive as separate fields, in JSON (1.20.1) or as network NBT.
                 $notice = @($operatorOutput -split "`r?`n" | Where-Object {
-                        $_.Contains('playerdatarescue.operator.rescued') -and $_.Contains('joined after a rescue') -and $_.Contains($scenario.Player)
+                        $_.Contains('invalidplayerdatafix.operator.rescued') -and $_.Contains('joined after a rescue') -and $_.Contains($scenario.Player)
                     })
                 if ($notice.Count -gt 0) { $summary += "$id operator notice received by OpBot" }
                 else { $failures += "$id the operator OpBot did not get the rescue notice for $($scenario.Player)." }
+                $playerOutput = $botOutputs -join "`n"
+                if ($operatorOutput -match 'may run /playerdatafix: true' -and $playerOutput -match 'may run /playerdatafix: false' -and $playerOutput -notmatch 'may run /playerdatafix: true') {
+                    $summary += "$id the server offers /playerdatafix to OpBot and not to $($scenario.Player)"
+                } else { $failures += "$id /playerdatafix must be offered to the operator OpBot and not to $($scenario.Player)." }
                 $recurringNotice = Test-RecurringNotice -Scenario $scenario -OperatorOutput $operatorOutput
                 $failures += $recurringNotice.Problems
                 $summary += $recurringNotice.Lines

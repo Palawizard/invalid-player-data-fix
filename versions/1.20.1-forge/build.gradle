@@ -28,12 +28,12 @@ dependencies {
 // SRG (ADR-PDR-009). The mixin library itself comes with Forge. The config is declared in the
 // release JAR's manifest only: MixinGradle's own 'config' would also put it in the test mod JAR.
 mixin {
-    add sourceSets.main, 'playerdatarescue.refmap.json'
+    add sourceSets.main, 'invalidplayerdatafix.refmap.json'
 }
 
 tasks.named('jar', Jar) {
     manifest {
-        attributes('MixinConfigs': 'playerdatarescue.mixins.json')
+        attributes('MixinConfigs': 'invalidplayerdatafix.mixins.json')
     }
 }
 

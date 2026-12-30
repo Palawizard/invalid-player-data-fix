@@ -1,6 +1,6 @@
 # Decisions
 
-Architecture decision records for Player Data Rescue. Each record has a status: Proposed, Accepted or Superseded. New records are added at the end. A decision that changes gets a new record, and the old one is marked "Superseded by ADR-x".
+Architecture decision records for Invalid Player Data Fix. Each record has a status: Proposed, Accepted or Superseded. New records are added at the end. A decision that changes gets a new record, and the old one is marked "Superseded by ADR-x".
 
 ## ADR-001: Build layout
 
@@ -283,6 +283,25 @@ Options considered:
 - Trust the namespace alone for a capability or a `mod:key`. A mod may write keys under a namespace that is not its id, and the mod would then set aside data that loads fine, at every join. The mod therefore asks the game to save the player to memory and only counts a key that is not written back. The answer is remembered as long as the process runs.
 
 Why: the game's read stays the only thing that loads a player (ADR-PDR-001), so a player with valid data gets exactly what vanilla gives, and a wrong guess of the first check costs a second look and nothing else.
+
+## ADR-PDR-016: The mod is renamed, and takes over the files of 0.1.0
+
+Status: Accepted (2026-12-24, the command name on 2026-12-27).
+
+From 0.2.0 the mod is called "Invalid Player Data Fix": mod id `invalidplayerdatafix`, JARs `invalid-player-data-fix-<minecraft>-<loader>-<version>.jar`, command `/playerdatafix`. In 0.1.0 it was "Player Data Rescue", with `playerdatarescue` and `/pdrescue`. The decisions above keep the names they were written with.
+
+Why: people search for the message the game shows, "Invalid player data". An unrelated "Player Data Fix" already exists on CurseForge. The change comes before 0.2.0 so that a single version carries the old name.
+
+The new version moves `config/playerdatarescue.json` when it starts, and `<world>/playerdatarescue/` the first time it needs the folder of that world. The rules are in SPEC.md section 6.1.
+
+Options considered:
+
+- Copy the files and leave the old ones. Two copies of the same set-aside items could then be restored, one by each version.
+- Merge the two folders when both exist. An incident or a queue present on both sides would need a choice that the mod cannot make safely, so it uses the new folder and says so in the log.
+- Read both names forever. Every command and every join would look in two places, for files that one version wrote.
+- Run next to the 0.1.0 JAR. Both would rescue the same join and write the same player data, so the new version stays off until the old JAR is removed. Its mixins are still applied, so every hook must do nothing while the mod is off. The packet hold needs its own check: the rescue of 0.1.0 ends the login method before the release of the new version, and the player would wait for the world until the connection times out.
+
+Consequence: going back to 0.1.0 means renaming the file and the folder by hand, since 0.1.0 does not know the new names. The reports 0.1.0 wrote still name `/pdrescue` in their next step; `/playerdatafix show` puts the new command in its place.
 
 ## ADR-011: Releases go to GitHub and CurseForge only
 

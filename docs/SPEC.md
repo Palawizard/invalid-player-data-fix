@@ -64,7 +64,7 @@ When T1, T2 or T3 occurs for player P (T4 is described after the steps):
 4. Place. Place P in the world with the salvaged data. If placement fails, retry once with the minimal profile. If that fails too, the failure is not data-related (§2). A retry after a failed placement runs on the same connection: the client only gets the packets of the placement that worked, and stays connected (ADR-PDR-012).
 5. Persist. Save P's new state through the normal save path straight away, so the broken data is not read again on the next join. The original file is already in the incident folder.
 6. Report. Write `report.txt` and `report.json` (§6), and log a one-line summary with the incident path.
-7. Notify, if enabled (§8). P sees "Some of your saved data could not be loaded and was set aside. An admin can restore it." Online operators see the player, the number of quarantined parts, the suspects and a clickable `/pdrescue show` command.
+7. Notify, if enabled (§8). P sees "Some of your saved data could not be loaded and was set aside. An admin can restore it." Online operators see the player, the number of quarantined parts, the suspects and a clickable `/playerdatafix show` command.
 
 A player is rescued at most once per join attempt.
 
@@ -113,12 +113,12 @@ The vanilla core only: position (world spawn if invalid), health 20, food 20 and
 A mod that saves data it cannot read back breaks every login, and each join then sets the same key aside again. To keep this readable, the joins of one key are grouped in a record. The record only groups: every join keeps its own incident as usual (backup in `original/`, report, restorable entries, retention of §6), so nothing is lost.
 
 - Only mod data counts: an attachment or capability (`attachment.<key>`) or an unknown top-level key (`key.<key>`), which a mod writes again at every save. A slot, an effect or the vehicle is gone from the data once set aside. Only the units of a rescue that ends with the salvaged data count; a minimal profile sets whole sections aside, not one key. A key counts only when the rescue singled out its mod: when one failed load made it set aside the data of several mods at once, because no suspect matched, none of those keys counts. A top-level key without a namespace counts as a mod of its own. A key the game itself drops, because no installed mod reads it, does not count: no mod writes it again, so it is gone from the data.
-- A key set aside for the same player on `recurringThreshold` consecutive joins (default 3, at least 2), or for `recurringThreshold` different players that each have a streak on it, becomes a *recurring issue*. A join of that player where the key does not fail ends the streak. Streaks are kept in `<world>/playerdatarescue/<uuid>/streaks.json` with the player's name, so a restart does not reset them.
-- A recurring issue has one record under `<world>/playerdatarescue/recurring/`, holding the key, the suspected mod, the players concerned (every player with a streak on the key when it is made, and those who fail on it later), the first and last occurrence, a counter (the failed joins of every streak on that key when the record is made, then one per join), and the first and the latest payload, as SNBT in the record and as binary NBT next to it. File names are the key with unsafe characters replaced and a hash of the exact key, so two keys never share a file.
+- A key set aside for the same player on `recurringThreshold` consecutive joins (default 3, at least 2), or for `recurringThreshold` different players that each have a streak on it, becomes a *recurring issue*. A join of that player where the key does not fail ends the streak. Streaks are kept in `<world>/invalidplayerdatafix/<uuid>/streaks.json` with the player's name, so a restart does not reset them.
+- A recurring issue has one record under `<world>/invalidplayerdatafix/recurring/`, holding the key, the suspected mod, the players concerned (every player with a streak on the key when it is made, and those who fail on it later), the first and last occurrence, a counter (the failed joins of every streak on that key when the record is made, then one per join), and the first and the latest payload, as SNBT in the record and as binary NBT next to it. File names are the key with unsafe characters replaced and a hash of the exact key, so two keys never share a file.
 - Later failures of that key are counted in the record; each of them still has its incident.
 - Operators are told once per server start: "Mod X saves player data it cannot load back. That data is set aside at every login until X is fixed. Report it to X with the file below." When no mod stands out, the message asks them to report it to the mod that owns the data. The usual incident message of §7 is sent at every join as well.
-- The record is closed by `/pdrescue dismiss recurring <key>`, or automatically when the key loads successfully again: a player of the record joins without a failure and their saved data holds the key. A closed record moves to `recurring/closed/` with its payloads; nothing is deleted. After a dismiss, or once a record closes on its own, a new record of the same key tells operators again.
-- A record file that cannot be read is left as it is: it is not counted, closed or replaced, and `/pdrescue list` names it, as does the server log at the first join after a start that reads the records. A `streaks.json` that cannot be read counts as no streak and is replaced at the next failure.
+- The record is closed by `/playerdatafix dismiss recurring <key>`, or automatically when the key loads successfully again: a player of the record joins without a failure and their saved data holds the key. A closed record moves to `recurring/closed/` with its payloads; nothing is deleted. After a dismiss, or once a record closes on its own, a new record of the same key tells operators again.
+- A record file that cannot be read is left as it is: it is not counted, closed or replaced, and `/playerdatafix list` names it, as does the server log at the first join after a start that reads the records. A `streaks.json` that cannot be read counts as no streak and is replaced at the next failure.
 
 ## 5. Suspected mod attribution
 
@@ -134,7 +134,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 ## 6. Incident storage and reports
 
 ```
-<world>/playerdatarescue/
+<world>/invalidplayerdatafix/
   <uuid>/
     <yyyyMMdd-HHmmss>/          one incident
       original/                 untouched copies of the source files
@@ -142,7 +142,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
       quarantine/<entry-id>.nbt binary payload of each entry
       report.txt
       report.json
-    restore-queue.json          entries queued by /pdrescue restore (§7.1)
+    restore-queue.json          entries queued by /playerdatafix restore (§7.1)
     restore-pending.dat         entries on their way into the data at a join (§7.1)
     streaks.json                consecutive failures of each mod data key (§4.4)
   recurring/
@@ -153,24 +153,34 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 ```
 
 - The folder lives inside the world, so world backups include it.
-- `report.txt` starts with one sentence saying what happened. It then gives the player name and UUID, the date, the Minecraft, loader and mod versions, and the trigger. Next comes the list of kept and set-aside parts in plain words (for example "Slot 17: 12 brass ingots (create)"), followed by the suspects and the next step (for example "reinstall create, then run `/pdrescue restore <player> <incident>`"). The raw errors are in an appendix.
+- `report.txt` starts with one sentence saying what happened. It then gives the player name and UUID, the date, the Minecraft, loader and mod versions, and the trigger. Next comes the list of kept and set-aside parts in plain words (for example "Slot 17: 12 brass ingots (create)"), followed by the suspects and the next step (for example "reinstall create, then run `/playerdatafix restore <player> <incident>`"). The raw errors are in an appendix.
 - A *diagnosis report* (not data-related failures, §2) has the same layout, but says that the saved data is not the cause and that nothing was changed.
 - `report.json` holds the same content with a schema version.
 - Retention keeps the latest `maxIncidentsPerPlayer` incidents (default 20). Incidents that still have an entry that can be restored (`quarantined` or `restore_failed`) are never pruned automatically.
 - An entry's status is `quarantined`, `restored`, `dismissed`, `restore_failed` or `set_aside_again` (§7.1).
 
+### 6.1 Files of 0.1.0
+
+0.1.0 was called Player Data Rescue and wrote `config/playerdatarescue.json` and `<world>/playerdatarescue/` (ADR-PDR-016). The config file is taken over when the mod starts, the folder of a world at the first join or command that needs it, and again when a world without a folder under the new name is replaced by one of 0.1.0 while the game runs. The same rules apply to both:
+
+- Only the old one exists: it is moved to the new name as a whole. No file in it is changed, and the log says what was moved.
+- Both exist: the new one is used. The old one is neither read nor changed, and the log warns about it.
+- The move fails, or the disk does not say whether the old one exists: the old one is used where it is until the next start, and the log warns about it. When the disk does not say whether the new one exists, the new one is used.
+
+When the 0.1.0 JAR is installed next to this version, this version logs an error and stays off. It then moves nothing, rescues nobody and has no command, and 0.1.0 works as if it were alone.
+
 ## 7. Commands
 
-The root command is `/pdrescue`. The permission level is configurable (default 3). The console can run every command.
+The root command is `/playerdatafix`. The permission level is configurable (default 3). The console can run every command.
 
 | Command | Effect |
 |---|---|
-| `/pdrescue list [player]` | List incidents and recurring issues, with counts and status. |
-| `/pdrescue show <player> <incident>` | Print the summary and the entries, each with a clickable restore action. |
-| `/pdrescue restore <player> <incident> [entry\|all]` | Re-apply entries (§7.1). |
-| `/pdrescue dismiss <player> <incident> [entry\|all]` | Mark entries as dismissed. The data stays on disk. |
-| `/pdrescue dismiss recurring <key>` | Close a recurring issue. For a player named `recurring`, `dismiss` takes their UUID. |
-| `/pdrescue export <player> <incident>` | Print the incident folder path for bug reports. |
+| `/playerdatafix list [player]` | List incidents and recurring issues, with counts and status. |
+| `/playerdatafix show <player> <incident>` | Print the summary and the entries, each with a clickable restore action. |
+| `/playerdatafix restore <player> <incident> [entry\|all]` | Re-apply entries (§7.1). |
+| `/playerdatafix dismiss <player> <incident> [entry\|all]` | Mark entries as dismissed. The data stays on disk. |
+| `/playerdatafix dismiss recurring <key>` | Close a recurring issue. For a player named `recurring`, `dismiss` takes their UUID. |
+| `/playerdatafix export <player> <incident>` | Print the incident folder path for bug reports. |
 
 Player arguments accept an online player's name, and the name or UUID of a player who has incidents, online or not. `restore all` and `dismiss all` leave dismissed entries alone; a dismissed entry can still be restored by its id. Clickable actions use the player's UUID.
 
@@ -178,14 +188,14 @@ Player arguments accept an online player's name, and the name or UUID of a playe
 
 Decided on 2026-11-24 (ADR-PDR-013): a restore always goes through the game's own read at the player's next join, online or not.
 
-- The command queues the entries in `<world>/playerdatarescue/<uuid>/restore-queue.json`. An online player is told to leave and join again to get them back.
+- The command queues the entries in `<world>/invalidplayerdatafix/<uuid>/restore-queue.json`. An online player is told to leave and join again to get them back.
 - At the next join, before the game reads P's data, the mod copies the source files into a new incident (trigger `RESTORE`, outcome `restore_backup`), then puts the entries into the data. The game's read then decodes each entry, as it decodes the rest. Without that backup nothing is changed, and the entries stay queued.
 - Inventory and ender chest entries go back into their original slot if it is empty, otherwise into the first free slot of the same container, otherwise they drop at P's feet with no pickup delay once P is in the world, and the drop is logged.
 - Effects come back with their saved remaining duration.
 - Attachments, mod keys, effects and the recipe book replace what P has under the same key. The value they replace is kept as a quarantine entry of the backup incident, so it can be restored in turn. Entries are never merged, and two queued entries on the same key do not go back at the same join: the second becomes `restore_failed` and can be queued again after that join.
 - Vehicles cannot be restored in v1. The payload is kept for manual recovery. When the vehicle is all an incident set aside, the message to P and the next step of the report say so instead of promising a restore.
 - An entry saved with another data version than P's current data is refused, since the game would read it with the wrong data fixes.
-- The entries on their way into the data are recorded in `<world>/playerdatarescue/<uuid>/restore-pending.dat` before the data changes, with a hash of P's file as it was. Until the join's result settles them, they are neither queued nor dismissed again.
+- The entries on their way into the data are recorded in `<world>/invalidplayerdatafix/<uuid>/restore-pending.dat` before the data changes, with a hash of P's file as it was. Until the join's result settles them, they are neither queued nor dismissed again.
 - Where the join ends decides each entry. An entry's payload is restorable from one place at a time, so no restore brings the same items back twice.
   - P is in the world without a rescue: each entry becomes `restored`, and restoring it again does nothing. Queuing the same entry twice before the join restores it once.
   - P is in the world after a rescue of that join: an entry the rescue set aside again, or every entry when P did not join with the salvaged data, becomes `set_aside_again`, with the new incident in its reason. It is restored from that incident, and never queued again from this one. The other entries become `restored`.
@@ -197,14 +207,14 @@ Decided on 2026-11-24 (ADR-PDR-013): a restore always goes through the game's ow
 - An entry that cannot go back (missing payload, another data version, a section with an element that is not a stack or an effect) becomes `restore_failed` with the reason and keeps its payload; vehicles are refused by the command already. When no entry of a join goes into the data, no backup incident is made.
 - Naming a dismissed entry in `restore` sets it aside again (`quarantined`) before it is queued, so retention keeps its incident.
 
-## 8. Configuration (`config/playerdatarescue.json`)
+## 8. Configuration (`config/invalidplayerdatafix.json`)
 
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Master switch. |
 | `notifyPlayer` | `true` | Message to the rescued player. |
 | `notifyOperators` | `true` | Summary to online operators. |
-| `commandPermissionLevel` | `3` | Permission level for `/pdrescue`. |
+| `commandPermissionLevel` | `3` | Permission level for `/playerdatafix`. |
 | `maxIncidentsPerPlayer` | `20` | Retention for fully handled incidents. |
 | `useDatOldFallback` | `true` | Try the `_old` file when the main file cannot be parsed. On 1.21.1 and 26.3 the game itself reads `.dat_old` whatever this setting says (checked in their sources), and the report says so; on 1.20.1 the mod does it. |
 | `rescuePlacementFailures` | `true` | Handle T3. When `false`, the player is still disconnected as without the mod, but a half-placed player is removed without being saved, so the data on disk stays the original. |
@@ -226,7 +236,7 @@ Each scenario maps to automated tests: fixture tests, or the production-JAR smok
 | S7 | S1 happened, then X is reinstalled. | An operator runs `restore all`. | The slot 17 item comes back once. A second `restore all` changes nothing. A `restore all` before X is back sets the item aside again in a new incident. |
 | S8 | Singleplayer world whose host data has S2's broken attachment (Forge or Fabric). | The world opens. | Same as S2, with copies of the host data in `original/` (`level.dat` and `level.dat_old` on 1.20.1 and 1.21.1, the player file and its `.dat_old` on 26.3). |
 | S9 | Dedicated server with the mod, client without it. | Any scenario. | The client connects normally. Messages use vanilla text components only. |
-| S10 | The mod is removed after incidents were recorded. | The world loads. | The world loads normally, and the `playerdatarescue/` folder is ignored. |
+| S10 | The mod is removed after incidents were recorded. | The world loads. | The world loads normally, and the `invalidplayerdatafix/` folder is ignored. |
 | S11 | The test mod throws on every placement, whatever the data. | P joins twice. | Both joins end with the vanilla disconnect. One incident and one diagnosis report are written, saying the data is not the cause and naming the test mod. The second join does not retry a rescue. Nothing loops or crashes. |
 | S12 | Valid player data, with items, effects and a filled shulker box. | P joins. | No incident and no file written. The extra work on the normal path is under 1 ms (median of three joins). |
 | S13 | The test mod saves an attachment it cannot read back. | P joins and leaves four times. | Every join creates an incident. From the third consecutive failure the key becomes a recurring issue: one record, created at the third join with a counter of 3, and at 4 after the fourth; operators get the recurring notice once. |
@@ -235,6 +245,9 @@ Each scenario maps to automated tests: fixture tests, or the production-JAR smok
 | S16 | S15, then the test mod's placement accepts the attachment again. | An operator runs `restore` for the whole inventory twice, and P joins after each. | The stacks come back once, in their slots, and the second restore says the entry is already restored. The data before the restore is backed up in a new incident. |
 | S17 | P has a shulker box in slot 17 that holds an item from mod X and a vanilla item, and X is removed. | P joins. | 1.21.1 and 26.3: slot 17 is empty, and the shulker box is quarantined with both items, with the suspect X (not installed). 1.20.1: the shulker box stays in its slot with its content unchanged, and there is no entry for it. |
 | S18 | P's data holds a capability, an attachment (NeoForge or Fabric API) or a `mod:key` of mod X, and X is removed. | P joins. | That key is quarantined with the suspect X (not installed). Everything else stays. |
+| S19 | The config file and the world folder of 0.1.0, with one incident. | The server starts with this version, and an operator runs `list` for the player of that incident. | Both have the new name and the same files, nothing is left under the old name, and the incident is listed. |
+| S20 | The same files, with the 0.1.0 JAR still installed next to this version. | P joins with data that makes the placement fail. | This version logs that it stays off, and `/playerdatafix` does not exist. 0.1.0 rescues P, who plays normally. The files of 0.1.0 keep their name and content. |
+| S21 | The config has `"enabled": false`. | P joins with data that makes the placement fail. | P gets the disconnect of the game, "Invalid player data". The mod logs nothing about it and writes no incident. |
 
 ## Glossary
 

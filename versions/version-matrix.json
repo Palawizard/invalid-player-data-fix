@@ -11,8 +11,8 @@
       "declaredRange": "[1.20.1]",
       "java": 17,
       "loaders": {
-        "forge": { "path": "versions/1.20.1-forge", "artifact": "player-data-rescue-1.20.1-forge", "gradleJava": 21 },
-        "fabric": { "path": "versions/1.20.1-fabric", "artifact": "player-data-rescue-1.20.1-fabric", "gradleJava": 25 }
+        "forge": { "path": "versions/1.20.1-forge", "artifact": "invalid-player-data-fix-1.20.1-forge", "gradleJava": 21 },
+        "fabric": { "path": "versions/1.20.1-fabric", "artifact": "invalid-player-data-fix-1.20.1-fabric", "gradleJava": 25 }
       }
     },
     {
@@ -23,9 +23,9 @@
       "declaredRange": "[1.21.1]",
       "java": 21,
       "loaders": {
-        "neoforge": { "path": "versions/1.21.1-neoforge", "artifact": "player-data-rescue-1.21.1-neoforge", "gradleJava": 25 },
-        "fabric": { "path": "versions/1.21.1-fabric", "artifact": "player-data-rescue-1.21.1-fabric", "gradleJava": 25 },
-        "forge": { "path": "versions/1.21.1-forge", "artifact": "player-data-rescue-1.21.1-forge", "gradleJava": 21 }
+        "neoforge": { "path": "versions/1.21.1-neoforge", "artifact": "invalid-player-data-fix-1.21.1-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/1.21.1-fabric", "artifact": "invalid-player-data-fix-1.21.1-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/1.21.1-forge", "artifact": "invalid-player-data-fix-1.21.1-forge", "gradleJava": 21 }
       }
     },
     {
@@ -36,9 +36,9 @@
       "declaredRange": "[26.3]",
       "java": 25,
       "loaders": {
-        "neoforge": { "path": "versions/26.3-neoforge", "artifact": "player-data-rescue-26.3-neoforge", "gradleJava": 25 },
-        "fabric": { "path": "versions/26.3-fabric", "artifact": "player-data-rescue-26.3-fabric", "gradleJava": 25 },
-        "forge": { "path": "versions/26.3-forge", "artifact": "player-data-rescue-26.3-forge", "gradleJava": 25 }
+        "neoforge": { "path": "versions/26.3-neoforge", "artifact": "invalid-player-data-fix-26.3-neoforge", "gradleJava": 25 },
+        "fabric": { "path": "versions/26.3-fabric", "artifact": "invalid-player-data-fix-26.3-fabric", "gradleJava": 25 },
+        "forge": { "path": "versions/26.3-forge", "artifact": "invalid-player-data-fix-26.3-forge", "gradleJava": 25 }
       }
     }
   ]

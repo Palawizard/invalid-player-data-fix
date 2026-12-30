@@ -34,14 +34,14 @@ function Invoke-UnwritableIncidentCheck {
             @{ Command = "item replace entity $player container.16 with minecraft:brick 12"; Answer = (Get-RconAnswer Item $player) },
             @{ Command = "item replace entity $player container.17 with $shulkerBox"; Command1201 = "item replace entity $player container.17 with $shulkerBox1201"; Answer = (Get-RconAnswer Box $player) }) }
     Invoke-PrepareJoin -Scenario $scenario -Modes 'rename-item,rename-nested-item' -RunSetup $true | Out-Null
-    $blocker = Join-Path $serverDir "smokeworld/playerdatarescue/$(Get-OfflineUuid -Name $player)"
+    $blocker = Join-Path $serverDir "smokeworld/invalidplayerdatafix/$(Get-OfflineUuid -Name $player)"
     [System.IO.File]::WriteAllText($blocker, 'not a folder')
     try {
         $join = Invoke-RestoreJoin -ScenarioId 'unwritable incident' -Player $player -Modes ''
     } finally {
         [System.IO.File]::Delete($blocker)
     }
-    if ($join.Output.Contains('playerdatarescue.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
+    if ($join.Output.Contains('invalidplayerdatafix.player')) { throw "unwritable incident: $player was told about a rescue that was not recorded." }
     if ($join.Log -notmatch "could not set aside the data the game dropped while loading $player") { throw 'unwritable incident: the log does not say that nothing was set aside.' }
     $slots = @('inv.16')
     if ($band.compileTarget -ne '1.20.1') { $slots += 'inv.17' }
@@ -66,7 +66,7 @@ function Invoke-AttachmentRestoreCheck {
     foreach ($step in @{ Modes = 'attachment-throws'; Status = 'set_aside_again' }, @{ Modes = ''; Status = 'restored' }) {
         $incident = @(Get-PlayerIncidents -Player $player | Where-Object { @((Get-IncidentReport -Incident $_).entries | Where-Object { $_.id -eq $entry -and $_.status -eq 'quarantined' }).Count -gt 0 -and (Get-IncidentReport -Incident $_).trigger -ne 'RESTORE' }) | Select-Object -Last 1
         if (-not $incident) { throw "restore of ${entry}: no incident of $player holds it." }
-        $answer = Invoke-RconCommand -Command "pdrescue restore $player $($incident.Name) $entry"
+        $answer = Invoke-RconCommand -Command "playerdatafix restore $player $($incident.Name) $entry"
         if ($answer -notmatch 'will be restored at their next join') { throw "restore of ${entry}: answered $answer" }
         $join = Invoke-RestoreJoin -ScenarioId "restore of $entry" -Player $player -Modes $step.Modes
         $status = Get-EntryStatus -Incident $incident -Entry $entry
@@ -133,7 +133,7 @@ function Invoke-DropAtFeetCheck {
     $before = Invoke-FullInventoryJoin -Fill $true
     if (($before.Slot -match 'shulker_box') -eq $boxAside) { throw "S17: slot 17 holds the wrong thing after the join: $($before.Slot)" }
     foreach ($entry in $entries) {
-        $answer = Invoke-RconCommand -Command "pdrescue restore $player $($incident.Name) $entry"
+        $answer = Invoke-RconCommand -Command "playerdatafix restore $player $($incident.Name) $entry"
         if ($answer -notmatch 'will be restored at their next join') { throw "S17: the restore of $entry answered: $answer" }
     }
     $after = Invoke-FullInventoryJoin -Fill $false

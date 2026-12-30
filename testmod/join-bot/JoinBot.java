@@ -74,6 +74,7 @@ public final class JoinBot {
                     Map.entry("loginCompression", 3),
                     Map.entry("loginCustomQuery", 4),
                     Map.entry("loginCustomQueryAnswer", 2),
+                    Map.entry("playCommands", 16),
                     Map.entry("playDisconnect", 26),
                     Map.entry("playKeepAlive", 35),
                     Map.entry("playLogin", 40),
@@ -116,6 +117,7 @@ public final class JoinBot {
                     Map.entry("cfgPongOut", 5),
                     Map.entry("cfgSelectKnownPacksOut", 7),
                     Map.entry("playChunkBatchFinished", 12),
+                    Map.entry("playCommands", 17),
                     Map.entry("playDisconnect", 29),
                     Map.entry("playKeepAlive", 38),
                     Map.entry("playLogin", 43),
@@ -162,6 +164,7 @@ public final class JoinBot {
                     Map.entry("cfgSelectKnownPacksOut", 7),
                     Map.entry("cfgAcceptCodeOfConductOut", 9),
                     Map.entry("playChunkBatchFinished", 11),
+                    Map.entry("playCommands", 16),
                     Map.entry("playDisconnect", 32),
                     Map.entry("playKeepAlive", 45),
                     Map.entry("playLogin", 50),
@@ -411,6 +414,10 @@ public final class JoinBot {
             // A vanilla client fails to decode a component it does not know; this one prints the
             // component as received, so the smoke test can check the text of the mod's messages.
             log("chat: " + (profile.configurationPhase() ? readComponent(packet) : readString(packet)));
+        } else if (id == profile.id("playCommands")) {
+            // The server only sends the commands this player may run.
+            String tree = new String(packet.readAllBytes(), StandardCharsets.ISO_8859_1);
+            log("may run /playerdatafix: " + tree.contains("playerdatafix"));
         } else if (id == profile.id("playChunkBatchFinished")) {
             send(new Buf(profile.id("playChunkBatchReceivedOut")).f32(64.0f));
         } else if (id == profile.id("playStartConfiguration")) {

@@ -8,9 +8,9 @@
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
-    "main": ["fr.palawi.playerdatarescue.fabric.PlayerDataRescueFabric"]
+    "main": ["fr.palawi.invalidplayerdatafix.fabric.InvalidPlayerDataFixFabric"]
   },
-  "mixins": ["playerdatarescue.mixins.json"],
+  "mixins": ["invalidplayerdatafix.mixins.json"],
   "depends": {
     "fabricloader": "${loader_version_range}",
     "minecraft": "${minecraft_version_range}"

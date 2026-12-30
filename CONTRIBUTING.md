@@ -1,10 +1,10 @@
-# Contributing to Player Data Rescue
+# Contributing to Invalid Player Data Fix
 
 Thanks for your interest. This file covers branches, commits, pull requests and the checks a change must pass. The behaviour contract is in [docs/SPEC.md](docs/SPEC.md) and the code layout in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Language
 
-Code, identifiers, comments, commit messages, pull requests, docs and in-game text are in English. In-game text goes through translation keys (`assets/playerdatarescue/lang/en_us.json` is the source).
+Code, identifiers, comments, commit messages, pull requests, docs and in-game text are in English. In-game text goes through translation keys (`assets/invalidplayerdatafix/lang/en_us.json` is the source).
 
 ## Branches
 

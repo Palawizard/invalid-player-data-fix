@@ -1,6 +1,6 @@
 # Supported versions
 
-Player Data Rescue targets every Minecraft Java release from 1.20 to the latest stable release, on Forge, Fabric and NeoForge. Each Minecraft band and loader gets its own artifact, built and tested on its own. There is no cross-version binary.
+Invalid Player Data Fix targets every Minecraft Java release from 1.20 to the latest stable release, on Forge, Fabric and NeoForge. Each Minecraft band and loader gets its own artifact, built and tested on its own. There is no cross-version binary.
 
 Side: server-side only; it also works in singleplayer through the integrated server, and clients never need it.
 

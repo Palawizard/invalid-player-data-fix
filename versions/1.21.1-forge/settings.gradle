@@ -9,4 +9,4 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'player-data-rescue-1.21.1-forge'
+rootProject.name = 'invalid-player-data-fix-1.21.1-forge'

@@ -50,7 +50,7 @@ $player = 'S8Player'
 $gameDir = Join-Path $ProjectRoot "build/real-client/runs/$BandId-$Loader/S8"
 $serverWorld = Join-Path $ProjectRoot "build/prod-smoke/$BandId-$Loader/smokeworld"
 $world = Join-Path $gameDir 'saves/S8'
-$rescueRoot = Join-Path $world 'playerdatarescue'
+$rescueRoot = Join-Path $world 'invalidplayerdatafix'
 # NeoForge skips an attachment it cannot read and logs it, so the player joins without the mod
 # too, and the rescue is a T4 instead of a T1.
 $skipsAttachment = $Loader -eq 'neoforge'
@@ -118,7 +118,7 @@ if (Test-Path -LiteralPath $gameDir) { Remove-Item -LiteralPath $gameDir -Recurs
 New-Item -ItemType Directory -Path (Join-Path $gameDir 'saves') -Force | Out-Null
 Copy-Item -LiteralPath $serverWorld -Destination $world -Recurse
 # A world made by a dedicated server that no player joined: no host data, no player files.
-foreach ($stale in 'playerdata', 'players', 'playerdatarescue', 'session.lock') {
+foreach ($stale in 'playerdata', 'players', 'invalidplayerdatafix', 'session.lock') {
     $path = Join-Path $world $stale
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
