@@ -163,7 +163,7 @@ At most three suspects, without duplicates. Reports say "most likely", never "ca
 
 0.1.0 was called Player Data Rescue and wrote `config/playerdatarescue.json` and `<world>/playerdatarescue/` (ADR-PDR-016). The config file is taken over when the mod starts, the folder of a world at the first join or command that needs it, and again when a world without a folder under the new name is replaced by one of 0.1.0 while the game runs. The same rules apply to both:
 
-- Only the old one exists: it is moved to the new name as a whole. No file in it is changed, and the log says what was moved.
+- Only the old one exists: it is moved to the new name as a whole. The move changes no file, and the log says what was moved. A config file with missing keys then gets their default values, as at every start (§8).
 - Both exist: the new one is used. The old one is neither read nor changed, and the log warns about it.
 - The move fails, or the disk does not say whether the old one exists: the old one is used where it is until the next start, and the log warns about it. When the disk does not say whether the new one exists, the new one is used.
 
