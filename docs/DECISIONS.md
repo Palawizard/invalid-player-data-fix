@@ -181,7 +181,7 @@ Amended on 2026-12-30, before more bands are added: a fourth kind of shared fold
 - What a join and the look at a loaded player do on every version is in `versions/shared/java` (`ServerJoin`, `LoadCheck`, `ContainerPlayer`), and calls the game through two small classes with one copy per range or version: `GameCalls` (calls that only changed name) and `SavedParts` (how a saved stack or effect is read back).
 - The loader bridge names the key under which its loader saves attachments (`LoaderBridge#attachmentContainer`), so the restore no longer lists the loaders.
 - `CommandsMixin`, `ConnectionAccess` and `PlayerListAccess` are the same on every version and moved from `common-<minecraft>` to `versions/shared/java`. The host data source (`HostData`) and `Texts` are in `versions/shared/until-1.21.1/java`: 26.3 keeps the host in a player file and has other methods for clickable text.
-- The classes of `versions/shared/java` that name no Minecraft class are also compiled for the core tests (source set `game` in `core/build.gradle`, which lists them).
+- The rescue classes of `versions/shared/java` that name no Minecraft class are also compiled for the core tests (source set `game` in `core/build.gradle`, which lists them).
 - The Fabric bands share their plugin repositories in `versions/shared/fabric-plugins.gradle`.
 - The test mod follows the same split: `SaveMutator` in `testmod/common` decides what runs after a save, and `SaveEdits` in each `testmod/common-<minecraft>` changes the data.
 

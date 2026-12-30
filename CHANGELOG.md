@@ -8,7 +8,10 @@ All notable changes to Invalid Player Data Fix are listed here. The format follo
 
 - A message that the game refuses to send no longer ends the join of a rescued player. The error goes to the log.
 - A previous save (`.dat_old`) that the game cannot load was reported as loaded. The log and the report now say that the player starts from scratch.
-- A disk error on the folder of one player was taken for a player without incidents: `/playerdatafix list` left them out, and a restore waiting for them could be forgotten until a restart. The error is now in the log and in the list, the other players are not held back by it, and the folder is read again at the next join.
+- A disk error on the folder of one player was taken for a player without incidents: `/playerdatafix list` left them out, and a restore waiting for them could be forgotten until a restart. The error is now in the log and in the list, the other players are not held back by it, and the folder is read again at the next join. An incident that cannot be read no longer stops the commands on the other ones either.
+- When another mod failed on a restored stack dropped at the feet of a player with a full inventory, every stack of that restore dropped again at each join. The failed one is now noted in `/playerdatafix show`, and none drops twice.
+- A restore whose incident folder could not be read was marked as failed. It now stays queued until the folder can be read.
+- A player file that the game fails to load although its format is valid is now backed up and reported too.
 - When the save right after a rescue from an unreadable file fails, the report is still written and the messages are still sent.
 - In singleplayer, a join that no rescue could help turned the rescue of that player off in every world until the game was restarted. It is now off in that world only, until it is opened again.
 
