@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * the game then copies the file to {@code _corrupted_} and reads {@code .dat_old} itself. The file
  * is read twice per join (ARCHITECTURE.md); the first read backs up both files, the second finds
  * the incident already started.
+ * When that one fails too, the same log line says so.
  */
 @Mixin(PlayerDataStorage.class)
 abstract class PlayerDataStorageMixin {
@@ -36,6 +37,8 @@ abstract class PlayerDataStorageMixin {
         if (".dat".equals(suffix)) {
             RescueService.onUnreadableFile(
                     player.id(), player.name(), playerDir.toPath(), invalidplayerdatafix$worldDirectory(), true);
+        } else {
+            RescueService.previousSaveFailed(player.id(), player.name(), null);
         }
     }
 

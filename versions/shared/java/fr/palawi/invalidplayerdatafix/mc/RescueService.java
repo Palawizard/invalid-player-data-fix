@@ -353,18 +353,20 @@ public final class RescueService {
         return pending == null ? Optional.empty() : Optional.ofNullable(pending.fallback());
     }
 
-    /** The {@code .dat_old} that {@link #previousSave} gave could not be loaded: the player starts from scratch. */
+    /**
+     * The game could not load the {@code .dat_old} of a pending T2 that this mod can read: the player
+     * starts from scratch. {@code failure} is null when only the game's own log line has it.
+     */
     public static void previousSaveFailed(UUID id, String name, Exception failure) {
+        Unreadable known = UNREADABLE.get(id);
+        if (known == null || known.outcome() != Outcome.PREVIOUS_SAVE) {
+            return;
+        }
         LOGGER.error("[{}] could not load the previous save of {}", ModInfo.MOD_ID, name, failure);
-        UNREADABLE.computeIfPresent(
+        UNREADABLE.put(
                 id,
-                (player, pending) -> new Unreadable(
-                        pending.folder(),
-                        pending.originals(),
-                        Outcome.UNREADABLE_FILE,
-                        pending.error(),
-                        pending.time(),
-                        null));
+                new Unreadable(
+                        known.folder(), known.originals(), Outcome.UNREADABLE_FILE, known.error(), known.time(), null));
     }
 
     /**
