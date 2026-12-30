@@ -5,15 +5,20 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.Reader;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
@@ -23,10 +28,10 @@ import java.util.zip.Inflater;
  * client, joins the world, answers keep-alives and teleports, reports its position after each
  * teleport and then every second, prints the system messages it receives, and reports how the join
  * ended. It never ships in a mod JAR.
- * Packet ids and layouts come from each version's decompiled sources and data reports (see the
- * profiles below and docs/TESTING.md).
+ * Packet ids and layouts come from each version's decompiled sources and data reports (see
+ * profiles/ and docs/TESTING.md).
  *
- * <p>Run with any JDK 17 or later: {@code java JoinBot.java --port 25566 --protocol 763 --name Bot}.
+ * <p>Run with any JDK 17 or later: {@code java JoinBot.java --port 25566 --profile profiles/1.20.1.properties --name Bot}.
  * Exit codes: 0 joined and stayed, 2 usage error, 3 disconnected by the server, 4 network error
  * or timeout.
  */
@@ -58,131 +63,32 @@ public final class JoinBot {
         int id(String packet) {
             return ids.getOrDefault(packet, -1);
         }
+
+        /** Every key that is not one of the other fields is the id of a packet. */
+        static Profile read(Path file) throws IOException {
+            Properties values = new Properties();
+            try (Reader reader = Files.newBufferedReader(file)) {
+                values.load(reader);
+            }
+            return new Profile(
+                    take(values, "minecraft"),
+                    Integer.parseInt(take(values, "protocol")),
+                    Boolean.parseBoolean(take(values, "configurationPhase")),
+                    Boolean.parseBoolean(take(values, "helloHasOptionalUuid")),
+                    Boolean.parseBoolean(take(values, "particleStatusInClientInfo")),
+                    Boolean.parseBoolean(take(values, "teleportIdFirst")),
+                    values.stringPropertyNames().stream()
+                            .collect(Collectors.toMap(key -> key, key -> Integer.valueOf(values.getProperty(key)))));
+        }
+
+        private static String take(Properties values, String key) throws IOException {
+            Object value = values.remove(key);
+            if (value == null) {
+                throw new IOException("the profile has no " + key);
+            }
+            return value.toString();
+        }
     }
-
-    // 1.20.1 (protocol 763): ids are the registration order in ConnectionProtocol.
-    private static final Profile MC_1_20_1 = new Profile(
-            "1.20.1",
-            763,
-            false,
-            true,
-            false,
-            false,
-            Map.ofEntries(
-                    Map.entry("loginDisconnect", 0),
-                    Map.entry("loginSuccess", 2),
-                    Map.entry("loginCompression", 3),
-                    Map.entry("loginCustomQuery", 4),
-                    Map.entry("loginCustomQueryAnswer", 2),
-                    Map.entry("playCommands", 16),
-                    Map.entry("playDisconnect", 26),
-                    Map.entry("playKeepAlive", 35),
-                    Map.entry("playLogin", 40),
-                    Map.entry("playPing", 50),
-                    Map.entry("playPlayerPosition", 60),
-                    Map.entry("playSystemChat", 100),
-                    Map.entry("playAcceptTeleportationOut", 0),
-                    Map.entry("playClientInformationOut", 8),
-                    Map.entry("playKeepAliveOut", 18),
-                    Map.entry("playMovePlayerPosRotOut", 21),
-                    Map.entry("playPongOut", 32)));
-
-    // 1.21.1 (protocol 767) and 26.3 (protocol 777): ids from the server's generated packets.json report.
-    private static final Profile MC_1_21_1 = new Profile(
-            "1.21.1",
-            767,
-            true,
-            false,
-            false,
-            false,
-            Map.ofEntries(
-                    Map.entry("loginDisconnect", 0),
-                    Map.entry("loginSuccess", 2),
-                    Map.entry("loginCompression", 3),
-                    Map.entry("loginCustomQuery", 4),
-                    Map.entry("loginCookieRequest", 5),
-                    Map.entry("loginAcknowledged", 3),
-                    Map.entry("loginCustomQueryAnswer", 2),
-                    Map.entry("loginCookieResponse", 4),
-                    Map.entry("cfgCookieRequest", 0),
-                    Map.entry("cfgDisconnect", 2),
-                    Map.entry("cfgFinish", 3),
-                    Map.entry("cfgKeepAlive", 4),
-                    Map.entry("cfgPing", 5),
-                    Map.entry("cfgSelectKnownPacks", 14),
-                    Map.entry("cfgClientInformationOut", 0),
-                    Map.entry("cfgCookieResponseOut", 1),
-                    Map.entry("cfgFinishOut", 3),
-                    Map.entry("cfgKeepAliveOut", 4),
-                    Map.entry("cfgPongOut", 5),
-                    Map.entry("cfgSelectKnownPacksOut", 7),
-                    Map.entry("playChunkBatchFinished", 12),
-                    Map.entry("playCommands", 17),
-                    Map.entry("playDisconnect", 29),
-                    Map.entry("playKeepAlive", 38),
-                    Map.entry("playLogin", 43),
-                    Map.entry("playPing", 53),
-                    Map.entry("playPlayerPosition", 64),
-                    Map.entry("playStartConfiguration", 105),
-                    Map.entry("playSystemChat", 108),
-                    Map.entry("playAcceptTeleportationOut", 0),
-                    Map.entry("playChunkBatchReceivedOut", 8),
-                    Map.entry("playClientInformationOut", 10),
-                    Map.entry("playConfigurationAcknowledgedOut", 12),
-                    Map.entry("playKeepAliveOut", 24),
-                    Map.entry("playMovePlayerPosRotOut", 27),
-                    Map.entry("playPongOut", 39)));
-
-    private static final Profile MC_26_3 = new Profile(
-            "26.3",
-            777,
-            true,
-            false,
-            true,
-            true,
-            Map.ofEntries(
-                    Map.entry("loginDisconnect", 0),
-                    Map.entry("loginSuccess", 2),
-                    Map.entry("loginCompression", 3),
-                    Map.entry("loginCustomQuery", 4),
-                    Map.entry("loginCookieRequest", 5),
-                    Map.entry("loginAcknowledged", 3),
-                    Map.entry("loginCustomQueryAnswer", 2),
-                    Map.entry("loginCookieResponse", 4),
-                    Map.entry("cfgCookieRequest", 0),
-                    Map.entry("cfgDisconnect", 2),
-                    Map.entry("cfgFinish", 3),
-                    Map.entry("cfgKeepAlive", 4),
-                    Map.entry("cfgPing", 5),
-                    Map.entry("cfgSelectKnownPacks", 15),
-                    Map.entry("cfgCodeOfConduct", 20),
-                    Map.entry("cfgClientInformationOut", 0),
-                    Map.entry("cfgCookieResponseOut", 1),
-                    Map.entry("cfgFinishOut", 3),
-                    Map.entry("cfgKeepAliveOut", 4),
-                    Map.entry("cfgPongOut", 5),
-                    Map.entry("cfgSelectKnownPacksOut", 7),
-                    Map.entry("cfgAcceptCodeOfConductOut", 9),
-                    Map.entry("playChunkBatchFinished", 11),
-                    Map.entry("playCommands", 16),
-                    Map.entry("playDisconnect", 32),
-                    Map.entry("playKeepAlive", 45),
-                    Map.entry("playLogin", 50),
-                    Map.entry("playPing", 62),
-                    Map.entry("playPlayerPosition", 73),
-                    Map.entry("playStartConfiguration", 120),
-                    Map.entry("playSystemChat", 124),
-                    Map.entry("playAcceptTeleportationOut", 0),
-                    Map.entry("playChunkBatchReceivedOut", 11),
-                    Map.entry("playClientInformationOut", 14),
-                    Map.entry("playClientTickEndOut", 13),
-                    Map.entry("playConfigurationAcknowledgedOut", 16),
-                    Map.entry("playKeepAliveOut", 28),
-                    Map.entry("playMovePlayerPosRotOut", 31),
-                    Map.entry("playPlayerLoadedOut", 44),
-                    Map.entry("playPongOut", 45)));
-
-    private static final List<Profile> PROFILES = List.of(MC_1_20_1, MC_1_21_1, MC_26_3);
 
     private final Profile profile;
     private final String host;
@@ -220,20 +126,21 @@ public final class JoinBot {
         Map<String, String> options = new LinkedHashMap<>();
         for (int i = 0; i < args.length; i++) {
             if (!args[i].startsWith("--") || i + 1 >= args.length) {
-                System.err.println("Usage: java JoinBot.java --port <port> --protocol <763|767|777> --name <name>"
+                System.err.println("Usage: java JoinBot.java --port <port> --profile <file> --name <name>"
                         + " [--host 127.0.0.1] [--stay-seconds 5] [--timeout-seconds 120] [--view-distance 8]");
                 System.exit(EXIT_USAGE);
             }
             options.put(args[i].substring(2), args[++i]);
         }
-        Profile profile = null;
-        for (Profile candidate : PROFILES) {
-            if (String.valueOf(candidate.protocol()).equals(options.get("protocol"))) {
-                profile = candidate;
-            }
+        if (!options.containsKey("port") || !options.containsKey("name") || !options.containsKey("profile")) {
+            System.err.println("--port, --name and --profile are required.");
+            System.exit(EXIT_USAGE);
         }
-        if (profile == null || !options.containsKey("port") || !options.containsKey("name")) {
-            System.err.println("--port, --name and a known --protocol (763, 767 or 777) are required.");
+        Profile profile = null;
+        try {
+            profile = Profile.read(Path.of(options.get("profile")));
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("cannot read the profile " + options.get("profile") + ": " + e);
             System.exit(EXIT_USAGE);
         }
         JoinBot bot = new JoinBot(

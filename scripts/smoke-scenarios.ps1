@@ -171,15 +171,6 @@ $normalPathMicros = @()
 $incidentSnapshot = ''
 $scenarioDeadline = $null
 
-function Get-ProtocolVersion {
-    switch ($band.compileTarget) {
-        '1.20.1' { return 763 }
-        '1.21.1' { return 767 }
-        '26.3' { return 777 }
-    }
-    throw "The join bot has no protocol profile for Minecraft $($band.compileTarget)."
-}
-
 function Set-PlayerModes {
     param([string]$Player, [string]$Modes)
     $scenarioModes[$Player] = $Modes
@@ -223,7 +214,7 @@ function Start-JoinBot {
     param([string]$Player, [int]$StaySeconds)
     $output = Join-Path $serverDir "bot-$Player.log"
     Assert-ScenarioTime
-    $botArgs = @('-cp', 'join-bot', 'JoinBot', '--port', "$ServerPort", '--protocol', "$(Get-ProtocolVersion)", '--name', $Player,
+    $botArgs = @('-cp', 'join-bot', 'JoinBot', '--port', "$ServerPort", '--profile', 'join-bot/profile.properties', '--name', $Player,
         '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120')
     $startArgs = @{
         FilePath               = $javaExe
@@ -599,11 +590,14 @@ function Invoke-DisabledCheck {
 
 function Install-JoinBot {
     # Compiled once per run instead of once per join by the single-file source launcher.
+    $botProfile = Join-Path $ProjectRoot "testmod/join-bot/profiles/$($band.compileTarget).properties"
+    if (-not (Test-Path -LiteralPath $botProfile)) { throw "The join bot has no profile for Minecraft $($band.compileTarget)." }
     $botDir = Join-Path $serverDir 'join-bot'
     if (Test-Path -LiteralPath $botDir) { Remove-Item -LiteralPath $botDir -Recurse -Force }
     $javac = Join-Path (Split-Path -Parent $javaExe) $(if ($OnWindows) { 'javac.exe' } else { 'javac' })
     & $javac -d $botDir (Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java')
     if ($LASTEXITCODE -ne 0) { throw "javac failed on the join bot (exit code $LASTEXITCODE)." }
+    Copy-Item -LiteralPath $botProfile -Destination (Join-Path $botDir 'profile.properties')
 }
 
 function Invoke-SmokeScenarios {

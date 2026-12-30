@@ -321,7 +321,7 @@ try {
         $fakeHandle = $fakeServer.BeginInvoke()
         try {
             $run = Invoke-NativeCapture -FilePath (Get-JavaExe -Version 21) -Arguments @((Join-Path $ProjectRoot 'testmod/join-bot/JoinBot.java'),
-                '--port', "$($listener.LocalEndpoint.Port)", '--protocol', '767', '--name', 'TruncBot', '--timeout-seconds', '20')
+                '--port', "$($listener.LocalEndpoint.Port)", '--profile', (Join-Path $ProjectRoot 'testmod/join-bot/profiles/1.21.1.properties'), '--name', 'TruncBot', '--timeout-seconds', '20')
             $global:LASTEXITCODE = 0
             return $run
         } finally {
