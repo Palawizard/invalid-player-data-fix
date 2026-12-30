@@ -4,6 +4,13 @@ All notable changes to Invalid Player Data Fix are listed here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A message that the game refuses to send no longer ends the join of a rescued player. The error goes to the log.
+- On 1.20.1, a previous save (`.dat_old`) that the game cannot load was reported as loaded. The log and the report now say that the player starts from scratch.
+- A disk error on the folder of one player was taken for a player without incidents: `/playerdatafix list` left them out, and a restore waiting for them could be forgotten until a restart. The error is now reported, and the folder is read again the next time.
+- In singleplayer, a join that no rescue could help turned the rescue of that player off in every world until the game was restarted. It is now off in that world only, until it is opened again.
+
 ## [0.2.0] - 2026-12-30
 
 Same Minecraft versions and loaders as 0.1.0.

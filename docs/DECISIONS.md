@@ -176,6 +176,13 @@ Code that is the same for several bands is compiled into each of them from share
 
 A mixin that differs on one loader of a version lives in that band's folder and replaces the shared one in the band's mixin config: NeoForge builds its login cookie with `createCookie(ClientInformation, ConnectionType)`. The shared folders are formatted by `versions/build.gradle` (`core/gradlew -p versions spotlessCheck`).
 
+Amended on 2026-12-30, before more bands are added: a fourth kind of shared folder, for a range of Minecraft versions. `versions/shared/since-<minecraft>/java` is compiled into every band whose `minecraft_version` is that version or a later one, and `versions/shared/until-<minecraft>/java` into every band up to that version. `versions/shared/band.gradle` picks them from their names, so a new band needs no list. A folder is named after the compile targets it was built on; when a band in between turns out to be on the other side, the folder is renamed.
+
+- What a join and the look at a loaded player do on every version is in `versions/shared/java` (`ServerJoin`, `LoadCheck`, `ContainerPlayer`), and calls the game through two small classes with one copy per range or version: `GameCalls` (calls that only changed name) and `SavedParts` (how a saved stack or effect is read back).
+- The loader bridge names the key under which its loader saves attachments (`LoaderBridge#attachmentContainer`), so the restore no longer lists the loaders.
+- The Fabric bands share their plugin repositories in `versions/shared/fabric-plugins.gradle`.
+- The test mod follows the same split: `SaveMutator` in `testmod/common` decides what runs after a save, and `SaveEdits` in each `testmod/common-<minecraft>` changes the data.
+
 Why: the code of the three loaders of a Minecraft version calls the same game methods, and the orchestration calls none. One copy per version keeps the bands from drifting apart. A shared folder still compiles against each band's own game and loader, so a difference shows up as a build failure of that band.
 
 ## ADR-PDR-009: Plain Mixin injectors, no MixinExtras
@@ -190,7 +197,7 @@ The mod uses only Mixin's own injectors and accessors: `@Inject` (with `cancella
 
 Amended on 2026-11-24: a cancellable `@Inject` at the head of `Connection#send` and two `@Inject` before and after the placement call of the login handler hold the packets of a placement until it worked, so the client never sees a failed one (ADR-PDR-012).
 
-On Forge 1.20.1, which runs on SRG names, the mixin annotation processor of MixinGradle 0.7.38 (`org.spongepowered:mixin:0.8.5:processor`) writes `playerdatarescue.refmap.json` from the Mojang names in the source. The other bands run on Mojang names (Forge 1.21.1 since ADR-PDR-007) or are remapped by Loom, and need no refmap.
+On Forge 1.20.1, which runs on SRG names, the mixin annotation processor of MixinGradle 0.7.38 (`org.spongepowered:mixin:0.8.5:processor`) writes `invalidplayerdatafix.refmap.json` from the Mojang names in the source. The other bands run on Mojang names (Forge 1.21.1 since ADR-PDR-007) or are remapped by Loom, and need no refmap.
 
 Why: an injection inside the catch wraps the whole placement, whatever throws in it, without changing the call itself, so it does not conflict with other mods that redirect or wrap `placeNewPlayer`. A `@Redirect` of that call would. `CAPTURE_FAILHARD` makes a changed local layout fail when the class loads, which the production-JAR smoke test of every band would show, rather than skip the guard.
 
