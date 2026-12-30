@@ -223,6 +223,7 @@ function Wait-ForLog {
 function Start-JoinBot {
     param([string]$Player, [int]$StaySeconds)
     $output = Join-Path $serverDir "bot-$Player.log"
+    $errors = Join-Path $serverDir "bot-$Player.err.log"
     Assert-ScenarioTime
     $botArgs = @('-cp', 'join-bot', 'JoinBot', '--port', "$ServerPort", '--profile', 'join-bot/profile.properties', '--name', $Player,
         '--stay-seconds', "$StaySeconds", '--timeout-seconds', '120')
@@ -231,11 +232,11 @@ function Start-JoinBot {
         ArgumentList           = $botArgs
         WorkingDirectory       = $serverDir
         RedirectStandardOutput = $output
-        RedirectStandardError  = (Join-Path $serverDir "bot-$Player.err.log")
+        RedirectStandardError  = $errors
         PassThru               = $true
     }
     if ($OnWindows) { $startArgs.WindowStyle = 'Hidden' }
-    return @{ Process = (Start-Process @startArgs); Output = $output }
+    return @{ Process = (Start-Process @startArgs); Output = $output; Errors = $errors }
 }
 
 function Wait-JoinBot {
@@ -244,6 +245,9 @@ function Wait-JoinBot {
         try { $Bot.Process.Kill() } catch { Write-Host '  could not kill the join bot' }
         throw 'The join bot did not finish within 3 minutes.'
     }
+    # What ended the client before it could join, such as a profile it cannot read, is only there.
+    $errorText = "$(Read-LogText -Path $Bot.Errors)".Trim()
+    if ($errorText) { Write-Host "  join client $($Bot.Output): $errorText" }
     return Read-LogText -Path $Bot.Output
 }
 

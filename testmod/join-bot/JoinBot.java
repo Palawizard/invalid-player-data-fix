@@ -13,12 +13,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
@@ -60,11 +61,56 @@ public final class JoinBot {
             boolean particleStatusInClientInfo,
             boolean teleportIdFirst,
             Map<String, Integer> ids) {
+        private static final Set<String> PACKETS = Set.of(
+                "loginAcknowledged",
+                "loginCompression",
+                "loginCookieRequest",
+                "loginCookieResponse",
+                "loginCustomQuery",
+                "loginCustomQueryAnswer",
+                "loginDisconnect",
+                "loginSuccess",
+                "cfgAcceptCodeOfConductOut",
+                "cfgClientInformationOut",
+                "cfgCodeOfConduct",
+                "cfgCookieRequest",
+                "cfgCookieResponseOut",
+                "cfgDisconnect",
+                "cfgFinish",
+                "cfgFinishOut",
+                "cfgKeepAlive",
+                "cfgKeepAliveOut",
+                "cfgPing",
+                "cfgPongOut",
+                "cfgSelectKnownPacks",
+                "cfgSelectKnownPacksOut",
+                "playAcceptTeleportationOut",
+                "playChunkBatchFinished",
+                "playChunkBatchReceivedOut",
+                "playClientInformationOut",
+                "playClientTickEndOut",
+                "playCommands",
+                "playConfigurationAcknowledgedOut",
+                "playDisconnect",
+                "playKeepAlive",
+                "playKeepAliveOut",
+                "playLogin",
+                "playMovePlayerPosRotOut",
+                "playPing",
+                "playPlayerLoadedOut",
+                "playPlayerPosition",
+                "playPongOut",
+                "playStartConfiguration",
+                "playSystemChat");
+
         int id(String packet) {
             return ids.getOrDefault(packet, -1);
         }
 
-        /** Every key that is not one of the other fields is the id of a packet. */
+        /**
+         * Every key that is not one of the other fields is the id of a packet. One this client does
+         * not know is refused: a typo would leave the packet it stands for unread.
+         */
         static Profile read(Path file) throws IOException {
             Properties values = new Properties();
             try (Reader reader = Files.newBufferedReader(file)) {
@@ -73,12 +119,30 @@ public final class JoinBot {
             return new Profile(
                     take(values, "minecraft"),
                     Integer.parseInt(take(values, "protocol")),
-                    Boolean.parseBoolean(take(values, "configurationPhase")),
-                    Boolean.parseBoolean(take(values, "helloHasOptionalUuid")),
-                    Boolean.parseBoolean(take(values, "particleStatusInClientInfo")),
-                    Boolean.parseBoolean(take(values, "teleportIdFirst")),
-                    values.stringPropertyNames().stream()
-                            .collect(Collectors.toMap(key -> key, key -> Integer.valueOf(values.getProperty(key)))));
+                    takeFlag(values, "configurationPhase"),
+                    takeFlag(values, "helloHasOptionalUuid"),
+                    takeFlag(values, "particleStatusInClientInfo"),
+                    takeFlag(values, "teleportIdFirst"),
+                    takeIds(values));
+        }
+
+        private static Map<String, Integer> takeIds(Properties values) throws IOException {
+            Map<String, Integer> ids = new HashMap<>();
+            for (String packet : values.stringPropertyNames()) {
+                if (!PACKETS.contains(packet)) {
+                    throw new IOException("the profile has an unknown key, " + packet);
+                }
+                ids.put(packet, Integer.valueOf(values.getProperty(packet)));
+            }
+            return ids;
+        }
+
+        private static boolean takeFlag(Properties values, String key) throws IOException {
+            String value = take(values, key);
+            if (!value.equals("true") && !value.equals("false")) {
+                throw new IOException(key + " is " + value + ", not true or false");
+            }
+            return value.equals("true");
         }
 
         private static String take(Properties values, String key) throws IOException {
