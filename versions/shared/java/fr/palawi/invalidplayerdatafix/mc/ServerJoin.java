@@ -133,7 +133,7 @@ abstract class ServerJoin implements GameJoin {
                             current)
                     .getValue();
             item = SavedParts.whole(player, tag);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             LOGGER.error("[{}] the game failed to read a restored stack", ModInfo.MOD_ID, e);
             return DropAtFeet.UNREAD;
         }

@@ -130,6 +130,10 @@ public final class RestoreService {
                 sha(source),
                 RescueService.bridge().attachmentContainer());
         if (prepared.isEmpty()) {
+            LOGGER.warn(
+                    "[{}] none of the entries queued for {} could be restored; /playerdatafix show says why",
+                    ModInfo.MOD_ID,
+                    join.name());
             return false;
         }
         try {
@@ -285,7 +289,7 @@ public final class RestoreService {
             List<RestoreJoin.Drop> refused) {
         int dropped = 0;
         for (RestoreJoin.Drop drop : drops) {
-            switch (join.dropAtFeet(drop.loose().stack(), drop.loose().dataVersion())) {
+            switch (drop(join, drop.loose())) {
                 case DROPPED -> dropped++;
                 case UNREAD -> {
                     unread.add(drop);
@@ -315,6 +319,19 @@ public final class RestoreService {
         }
     }
 
+    /**
+     * A failure here comes from another mod, while the stack enters the world: it may be there. Counted
+     * as refused, since every stack of this join would drop again at the next one otherwise.
+     */
+    private static GameJoin.DropAtFeet drop(GameJoin join, RestorePending.Loose loose) {
+        try {
+            return join.dropAtFeet(loose.stack(), loose.dataVersion());
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[{}] dropping a restored stack of {} failed", ModInfo.MOD_ID, join.name(), e);
+            return GameJoin.DropAtFeet.REFUSED;
+        }
+    }
+
     private static void forgetIfDone(GameJoin join) throws IOException {
         Path root = root(join);
         UUID id = join.id();
@@ -326,7 +343,7 @@ public final class RestoreService {
     /** The SHA-256 of the file the game reads this player from, as it is on disk now. */
     private static String sha(DataSource source) throws IOException {
         Path file = source.backupFiles().get(0);
-        return Files.isRegularFile(file) ? AtomicFiles.sha256(Files.readAllBytes(file)) : "absent";
+        return AtomicFiles.exists(file) ? AtomicFiles.sha256(Files.readAllBytes(file)) : "absent";
     }
 
     private static Path root(GameJoin join) {

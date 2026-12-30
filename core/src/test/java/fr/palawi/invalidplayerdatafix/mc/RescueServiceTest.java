@@ -9,7 +9,10 @@ import fr.palawi.invalidplayerdatafix.core.Fixtures;
 import fr.palawi.invalidplayerdatafix.core.attribution.ModResolver;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentFiles;
 import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
+import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtIo;
+import fr.palawi.invalidplayerdatafix.core.nbt.NbtValue;
+import fr.palawi.invalidplayerdatafix.core.restore.RestorePending;
 import fr.palawi.invalidplayerdatafix.core.restore.RestoreQueue;
 import fr.palawi.invalidplayerdatafix.core.restore.Restorer;
 import java.io.IOException;
@@ -105,6 +108,41 @@ class RescueServiceTest {
 
         assertTrue(NbtIo.read(join.file).contains("pdrtest:broken"));
         assertFalse(Files.exists(RestoreQueue.file(root, player)));
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void aRestoreWaitsForAnIncidentTheDiskCannotRead() throws IOException {
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        assertTrue(join.fail());
+        Path incident = onlyFolder();
+        Restorer.queue(root(), player, incident.getFileName().toString(), "all");
+        Path away = Files.move(incident, world.resolve("away"));
+        Files.createSymbolicLink(incident, incident);
+
+        RestoreService.beforeRead(new FakeJoin(new Object(), world, player, BROKEN));
+
+        assertTrue(Files.exists(RestoreQueue.file(root(), player)));
+        assertFalse(NbtIo.read(join.file).contains("pdrtest:broken"));
+        Files.delete(incident);
+        Files.move(away, incident);
+        RestoreService.beforeRead(new FakeJoin(new Object(), world, player, BROKEN));
+        assertTrue(NbtIo.read(join.file).contains("pdrtest:broken"));
+    }
+
+    @Test
+    void aDropAnotherModFailsOnDoesNotDropTheOthersAgain() throws IOException {
+        NbtCompound stack = new NbtCompound().put("id", NbtValue.ofString("minecraft:brick"));
+        RestorePending.Loose loose = new RestorePending.Loose(stack, Optional.empty());
+        new RestorePending("20260101-000000", "absent", List.of(), List.of(loose, loose, loose)).write(root(), player);
+        FakeJoin join = new FakeJoin(server, world, player, BROKEN);
+        join.dropsBeforeFailure = 1;
+
+        RestoreService.beforeRead(join);
+        RestoreService.joined(join);
+
+        assertEquals(List.of("drop", "drop", "drop"), join.events);
+        assertFalse(Files.exists(RestorePending.file(root(), player)));
     }
 
     /** A join on 1.20.1 whose {@code .dat} is cut in half, with a readable {@code .dat_old}. */

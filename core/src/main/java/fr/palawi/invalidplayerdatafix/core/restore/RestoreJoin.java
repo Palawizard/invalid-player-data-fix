@@ -9,10 +9,10 @@ import fr.palawi.invalidplayerdatafix.core.incident.IncidentStore;
 import fr.palawi.invalidplayerdatafix.core.incident.Outcome;
 import fr.palawi.invalidplayerdatafix.core.incident.QuarantineEntry;
 import fr.palawi.invalidplayerdatafix.core.incident.Trigger;
+import fr.palawi.invalidplayerdatafix.core.io.AtomicFiles;
 import fr.palawi.invalidplayerdatafix.core.nbt.NbtCompound;
 import fr.palawi.invalidplayerdatafix.core.nbt.Snbt;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -371,7 +371,7 @@ public final class RestoreJoin {
             return;
         }
         Path folder = root.resolve(player.toString()).resolve(backup);
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!AtomicFiles.exists(folder.resolve("report.json"))) {
             return;
         }
         Map<String, EntryStatus> statuses = new LinkedHashMap<>();
@@ -393,7 +393,7 @@ public final class RestoreJoin {
             return Optional.empty();
         }
         Path folder = root.resolve(player.toString()).resolve(item.incident());
-        if (!Files.isRegularFile(folder.resolve("report.json"))) {
+        if (!AtomicFiles.exists(folder.resolve("report.json"))) {
             return Optional.empty();
         }
         return IncidentFiles.read(folder).entries().stream()

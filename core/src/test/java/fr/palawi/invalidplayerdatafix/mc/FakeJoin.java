@@ -29,6 +29,8 @@ final class FakeJoin implements GameJoin {
     boolean saveFails;
     boolean messagesFail;
     boolean placed;
+    /** The drops that work before one throws. */
+    int dropsBeforeFailure = Integer.MAX_VALUE;
 
     FakeJoin(Object server, Path world, UUID id, String fixture) throws IOException {
         this.server = server;
@@ -131,7 +133,11 @@ final class FakeJoin implements GameJoin {
 
     @Override
     public DropAtFeet dropAtFeet(NbtCompound stack, Optional<Integer> dataVersion) {
-        return DropAtFeet.UNREAD;
+        events.add("drop");
+        if (dropsBeforeFailure-- == 0) {
+            throw new IllegalStateException("another mod failed on the drop");
+        }
+        return DropAtFeet.DROPPED;
     }
 
     @Override

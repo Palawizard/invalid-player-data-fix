@@ -37,7 +37,7 @@ public final class RestoreQueue {
 
     public static List<Item> read(Path root, UUID player) throws IOException {
         Path file = file(root, player);
-        if (!Files.isRegularFile(file)) {
+        if (!AtomicFiles.exists(file)) {
             return List.of();
         }
         List<Item> items = new ArrayList<>();

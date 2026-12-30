@@ -51,7 +51,7 @@ public record RestorePending(String backup, String originalSha, List<Item> items
 
     public static Optional<RestorePending> read(Path root, UUID player) throws IOException {
         Path file = file(root, player);
-        if (!Files.isRegularFile(file)) {
+        if (!AtomicFiles.exists(file)) {
             return Optional.empty();
         }
         try {
