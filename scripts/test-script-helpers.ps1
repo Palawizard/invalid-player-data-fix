@@ -278,7 +278,7 @@ try {
         }
         Assert-That ($misplaced.Count -eq 0) "$($boot.Name): warnings are checked at the right lines (wrong at: $($misplaced -join ', '))"
         Test-OneProblem @{ Log = $bootLog.Replace($boot.Loaded, '[playerdatarescue] starting') } "*has no*line." 'a boot without the loaded line fails'
-        Test-OneProblem @{ WithoutMod = $true } '*still loaded the mod*' 'the run without the release JAR fails when the mod loaded'
+        Test-OneProblem @{ WithoutMod = $true } '*logged that the mod is on*' 'a run where the mod must be off fails when it logs that it is on'
         # The world still lists the mod's data pack once the JAR is gone. Copied from the same Forge log.
         $missingPack = '[24nov.2026 16:06:27.948] [main/WARN] [net.minecraft.server.MinecraftServer/]: Missing data pack mod:playerdatarescue'
         $withoutMod = (@($bootLines | Where-Object { -not $_.Contains($boot.Loaded) }) + $missingPack) -join $nl
@@ -507,7 +507,7 @@ try {
     $gameCommand = '^["'']?(op |gamemode |save-all|item |effect )|run (tp|summon|ride) '
     $gameCalls = @()
     $unchecked = @()
-    foreach ($file in 'smoke-scenarios.ps1', 'smoke-restore.ps1', 'smoke-drops.ps1', 'real-client.ps1') {
+    foreach ($file in 'smoke-scenarios.ps1', 'smoke-restore.ps1', 'smoke-drops.ps1', 'smoke-takeover.ps1', 'real-client.ps1') {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $file), [ref]$null, [ref]$null)
         $calls = $ast.FindAll({ param($node) ($node -is [System.Management.Automation.Language.CommandAst]) -and ($node.GetCommandName() -eq 'Invoke-RconCommand') }, $true)
         foreach ($call in $calls) {

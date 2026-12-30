@@ -9,7 +9,7 @@
 # $RconPort, $rconPassword, and Invoke-Rcon (smoke-helpers.ps1).
 # S13 and S14 also check the recurring record (smoke-recurring.ps1), S7 and S16 restore what was
 # set aside (smoke-restore.ps1), smoke-drops.ps1 has more checks of the silent drops, and
-# smoke-takeover.ps1 checks the files of 0.1.0 (S19).
+# smoke-takeover.ps1 checks the files of 0.1.0 (S19) and a server that still has its JAR (S20).
 # Proof is a test mod log line expected while preparing; JoinProof is expected at each
 # later join, so a scenario cannot pass without the failure it is meant to cause. After the
 # scenarios, Invoke-TeleportCheck checks that the join client keeps a teleported player loaded.
@@ -542,6 +542,20 @@ function Get-IncidentSnapshot {
     return Get-FileSnapshot -Root (Join-Path $serverDir 'smokeworld/invalidplayerdatafix')
 }
 
+function Invoke-FirstJoin {
+    # A join right after the start. Forge refuses logins for a moment after the "Done" line
+    # ("Server is still starting! Please wait before reconnecting."), and nothing else runs before
+    # this join to hide that moment.
+    param([string]$Id, [string]$Player)
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        $offset = Get-LatestLogLength
+        $output = Wait-JoinBot -Bot (Start-JoinBot -Player $Player -StaySeconds 4)
+        if ($output -match 'left after staying' -or (Get-LogSince -Offset $offset) -notmatch 'Server is still starting') { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($output -notmatch 'left after staying') { throw "${Id}: $Player could not join after $attempt attempt(s): $output" }
+}
+
 function Invoke-RemovedModCheck {
     # SPEC.md scenario S10: the release JAR is gone, the world still loads, a player joins, and
     # the invalidplayerdatafix folder the scenarios wrote is left as it was.
@@ -550,15 +564,7 @@ function Invoke-RemovedModCheck {
     $script:scenarioDeadline = $Deadline
     if (-not $incidentSnapshot) { throw 'S10: the scenarios left no invalidplayerdatafix folder to check.' }
     $offset = Get-LatestLogLength
-    # Forge refuses logins for a moment after the "Done" line ("Server is still starting! Please
-    # wait before reconnecting."), and nothing else runs before this join to hide that moment.
-    for ($attempt = 1; $attempt -le 10; $attempt++) {
-        $attemptOffset = Get-LatestLogLength
-        $output = Wait-JoinBot -Bot (Start-JoinBot -Player 'S12Bot' -StaySeconds 4)
-        if ($output -match 'left after staying' -or (Get-LogSince -Offset $attemptOffset) -notmatch 'Server is still starting') { break }
-        Start-Sleep -Seconds 1
-    }
-    if ($output -notmatch 'left after staying') { throw "S10: S12Bot could not join without the mod after $attempt attempt(s): $output" }
+    Invoke-FirstJoin -Id 'S10' -Player 'S12Bot'
     if ((Get-LogSince -Offset $offset) -match '\[invalidplayerdatafix\]') { throw 'S10: the mod logged a line although its JAR is removed.' }
     if ((Get-IncidentSnapshot) -ne $incidentSnapshot) { throw 'S10: the invalidplayerdatafix folder changed while the mod was removed.' }
     Write-Host "  S10: the world loaded without the mod, S12Bot joined, and the $(@($incidentSnapshot -split "`n").Count) incident file(s) are unchanged"

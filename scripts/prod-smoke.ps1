@@ -22,10 +22,10 @@ param(
 # the packaged JAR into mods/, boot the server, check that the mod logged its loaded
 # line, then stop the server over RCON and check that it shut down cleanly. This tests
 # the file players install, not a dev run (gradlew runServer). Unless -SkipScenarios is
-# given, the dev-only test mod is installed too and the failure scenarios of
-# smoke-scenarios.ps1 run before the server is stopped, and then the server starts once more
-# without the release JAR (SPEC.md scenario S10). With -RealClient, the real game client
-# replays some of them after the join client.
+# given, the dev-only test mod is installed too and the server starts three times: next to the
+# published 0.1.0 JAR (S20), then with the release JAR alone for the failure scenarios of
+# smoke-scenarios.ps1, and at last without the release JAR (S10). With -RealClient, the real
+# game client replays some of the scenarios after the join client.
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'smoke-helpers.ps1')
@@ -141,14 +141,21 @@ function Get-ServerLog {
 }
 
 function Invoke-Server {
-    # -WithoutMod is the S10 run: the release JAR was removed after the scenarios wrote incidents.
-    param([string]$JavaExe, [string[]]$LaunchArgs, [switch]$WithoutMod)
+    # Release is the run of the scenarios. In the other two the mod must not be on: Both has the
+    # 0.1.0 JAR next to the release JAR (S20), and Removed comes after the scenarios wrote
+    # incidents, without the release JAR (S10).
+    param([string]$JavaExe, [string[]]$LaunchArgs, [ValidateSet('Release', 'Both', 'Removed')][string]$Run = 'Release')
+    $label = @{
+        Release = 'with the release JAR'
+        Both    = 'with the release JAR and the one of 0.1.0 (S20)'
+        Removed = 'without the release JAR (S10)'
+    }[$Run]
+    $modOff = $Run -ne 'Release'
     $stdout = Join-Path $serverDir 'smoke.stdout.log'
     $stderr = Join-Path $serverDir 'smoke.stderr.log'
     Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
 
-    if ($WithoutMod) { Write-Host "Starting the $BandId/$Loader dedicated server again without the release JAR" }
-    else { Write-Host "Starting the $BandId/$Loader dedicated server with the release JAR" }
+    Write-Host "Starting the $BandId/$Loader dedicated server $label"
     $startArgs = @{
         FilePath               = $JavaExe
         ArgumentList           = $LaunchArgs
@@ -166,7 +173,7 @@ function Invoke-Server {
     $stopSent = $false
     $stopError = $null
     $exitedBeforeStop = $false
-    $scenariosDone = [bool]$SkipScenarios -and -not $WithoutMod
+    $scenariosDone = [bool]$SkipScenarios
     $scenarioError = $null
     try {
         while ((Get-Date) -lt $deadline -and -not $process.HasExited) {
@@ -175,11 +182,14 @@ function Invoke-Server {
             if ($started -and -not $scenariosDone) {
                 $scenariosDone = $true
                 try {
-                    if ($WithoutMod) { Invoke-RemovedModCheck -ServerProcess $process -Deadline $deadline }
-                    else { Invoke-SmokeScenarios -ServerProcess $process -Deadline $deadline }
+                    switch ($Run) {
+                        'Release' { Invoke-SmokeScenarios -ServerProcess $process -Deadline $deadline }
+                        'Both' { Invoke-BothVersionsCheck -ServerProcess $process -Deadline $deadline }
+                        'Removed' { Invoke-RemovedModCheck -ServerProcess $process -Deadline $deadline }
+                    }
                 } catch { $scenarioError = $_.Exception.Message }
                 # The real client runs even when a join client scenario failed: both results count.
-                if ($RealClient -and -not $WithoutMod -and -not $process.HasExited) {
+                if ($RealClient -and -not $modOff -and -not $process.HasExited) {
                     try { Invoke-RealClientScenarios -Context $realClientContext }
                     catch { $scenarioError = (@($scenarioError, $_.Exception.Message) | Where-Object { $_ }) -join [Environment]::NewLine }
                 }
@@ -215,16 +225,15 @@ function Invoke-Server {
     $latest = Join-Path $serverDir 'logs/latest.log'
     $log = if (Test-Path -LiteralPath $latest) { Read-LogText -Path $latest } else { Get-ServerLog }
     $tail = (Get-Content -LiteralPath $stderr -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
-    $verdict = Get-SmokeVerdict -Log $log -ModId $modId -ExpectedLine $expectedLine -WithoutMod ([bool]$WithoutMod) `
+    $verdict = Get-SmokeVerdict -Log $log -ModId $modId -ExpectedLine $expectedLine -WithoutMod $modOff `
         -Started $started -StopSent $stopSent -ExitedBeforeStop $exitedBeforeStop -StopError $stopError -Killed $killed -KillError $killError `
         -ExitCode $(if ($process.HasExited) { $process.ExitCode } else { $null }) -ScenarioError $scenarioError -OutputTail $tail
-    $run = if ($WithoutMod) { 'run without the release JAR (S10)' } else { 'run with the release JAR' }
     if ($verdict.Problems.Count -gt 0) {
         $nl = [Environment]::NewLine
-        throw "$BandId/$Loader, $run`:$nl- $($verdict.Problems -join "$nl- ")"
+        throw "$BandId/$Loader, run $label`:$nl- $($verdict.Problems -join "$nl- ")"
     }
-    if ($WithoutMod) {
-        Write-Host "$BandId/$Loader OK: the world loaded and a player joined without the mod (S10)." -ForegroundColor Green
+    if ($modOff) {
+        Write-Host "$BandId/$Loader OK: the server ran $label, and stopped cleanly." -ForegroundColor Green
         return
     }
     Write-Host "  log: $($verdict.LoadedLine.Trim())"
@@ -282,7 +291,6 @@ if (-not $installed) {
 
 Write-ServerConfig
 Reset-ServerState -ModJar $modJar -TestModJar $testModJar
-if (-not $SkipScenarios) { Copy-FormerFiles }
 if ($Loader -eq 'fabric') {
     $launchArgs = @('-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui')
 } else {
@@ -291,11 +299,16 @@ if ($Loader -eq 'fabric') {
 if (-not $SkipScenarios) {
     # Logs the time the mod's hooks take on each normal join (SPEC.md scenario S12).
     $launchArgs = @('-Dinvalidplayerdatafix.timing=true') + $launchArgs
+    Copy-FormerFiles
+    Install-FormerJar
+    Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs -Run Both
+    Uninstall-FormerJar
+    # A run must not read the "Done" line of the one before; CI uploads every log.
+    Move-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Destination (Join-Path $serverDir 'logs/both-versions.log') -Force
 }
 Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs
 if (-not $SkipScenarios) {
     Remove-Item -LiteralPath (Join-Path (Join-Path $serverDir 'mods') (Split-Path -Leaf $modJar)) -Force
-    # The second run must not read the "Done" line of the first one; CI uploads both logs.
     Move-Item -LiteralPath (Join-Path $serverDir 'logs/latest.log') -Destination (Join-Path $serverDir 'logs/with-mod.log') -Force
-    Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs -WithoutMod
+    Invoke-Server -JavaExe $javaExe -LaunchArgs $launchArgs -Run Removed
 }
